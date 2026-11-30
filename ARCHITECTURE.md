@@ -161,6 +161,8 @@ Diving-Fish API → adapter → scoreStore → IndexedDB 成绩表
 | `ScoreForm.tsx` | 成绩录入/编辑模态框 |
 | `SearchBar.tsx` | 搜索输入框 |
 | `DifficultyBadge/GradeBadge` | 难度/评级标签 |
+| `AchievementBadge.tsx` | FC/AP/FS/FDX 圆形徽章（统计页达成分布） |
+| `RankPreviewDialog.tsx` | 同定数档排名榜单弹窗，当前谱高亮并自动定位 |
 | `LoadingSpinner/EmptyState/ErrorMessage` | 状态组件 |
 
 ## 配置常量速查
@@ -173,6 +175,8 @@ Diving-Fish API → adapter → scoreStore → IndexedDB 成绩表
 | `SKIP_LOW_LEVEL` / `SKIP_LOW_ACH` | algorithms.ts | 过滤低定数低达成噪音 | 建议质量 |
 | `NORM_MAX` | algorithms.ts | 五维各维度归一化上限 | 雷达图范围 |
 | `TIER_FIT_SLOPE` | algorithms.ts | 分档拟合的每档斜率（含 n/R² 注释） | 详情页「各档拟合定数」表 |
+| `FIT_DIFF_YEAR_CORRECTION` | algorithms.ts | 各实装年对拟合定数的校正量（2024/2025/2026） | 详情页拟合定数；数据依据见 `scripts/gen-*.mjs` 同目录的 `calc-year-correction.mjs` |
+| `JP_TO_CN_YEAR` | versions.ts | 日服版本 → 国服实装年 | 版本标签显示、校正的兜底年份 |
 | `LEVEL_TIER_*` | algorithms.ts | 定数区间分段阈值 | 策略卡片归类 |
 | `SONG_CACHE_TTL_MS` | database.ts | 曲目缓存有效期(24h) | 刷新频率 |
 | `VERSION_ORDER` | versions.ts | 版本排序映射表 | 曲目列表排序 |
