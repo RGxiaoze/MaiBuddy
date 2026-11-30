@@ -103,6 +103,12 @@ export const FS_TABS: { value: string; label: string }[] = [
   { value: 'fs', label: 'FS' },
 ]
 
+/** 达成等级 — 星数（互斥口径，需要曲库物量才能换算） */
+export const STAR_TABS: { value: string; label: string }[] = [5, 4, 3, 2, 1].map((n) => ({
+  value: `star${n}`,
+  label: `${n}★`,
+}))
+
 // ---- 标签生成器 ----
 
 /** 动态提取曲库中的歌曲等级标签，按定数升序 */
@@ -173,10 +179,37 @@ function collectCharts(songs: Song[], filter: StatsFilter): { charts: Set<string
 }
 
 /**
- * rate / fc / fs 值匹配（达成等级维度）。
- * 支持聚合值：'ss'（ssp+ss）、's'（sp+s）、'below_s'（aaa 及以下）。
+ * 构建「成绩 → DX 星数」解析器。
+ * 星数要用曲库物量（dxScore ÷ 物量×3）才换算得出来，光凭 ScoreRecord 不够，
+ * 所以单独成函数，供统计与筛选两处共用。
  */
-export function matchRateValue(s: ScoreRecord, value: string): boolean {
+export function buildStarResolver(songs: Song[]): (s: ScoreRecord) => number {
+  const notesMap = new Map<string, number>()
+  for (const song of songs) {
+    for (const d of song.difficulties.standard) {
+      if (d.notes?.total) notesMap.set(chartKey(song.id, d.levelIndex, 'standard'), d.notes.total)
+    }
+    for (const d of song.difficulties.dx) {
+      if (d.notes?.total) notesMap.set(chartKey(song.id, d.levelIndex, 'dx'), d.notes.total)
+    }
+  }
+  return (s: ScoreRecord): number => {
+    const total = notesMap.get(chartKey(s.songId, s.levelIndex, s.songType))
+    if (!total || !(s.dxScore > 0)) return 0
+    return computeDxStar(s.dxScore, total).stars
+  }
+}
+
+/**
+ * rate / fc / fs / star 值匹配（达成等级维度）。
+ * 支持聚合值：'ss'（ssp+ss）、's'（sp+s）、'below_s'（aaa 及以下）。
+ * 星数需要物量，须传入 buildStarResolver 的结果，否则星级一律不匹配。
+ */
+export function matchRateValue(
+  s: ScoreRecord,
+  value: string,
+  starOf?: (s: ScoreRecord) => number,
+): boolean {
   switch (value) {
     case 'all':
       return true
@@ -204,6 +237,9 @@ export function matchRateValue(s: ScoreRecord, value: string): boolean {
     case 'fs':
       return s.fsType === value
     default:
+      if (value.startsWith('star')) {
+        return starOf ? starOf(s) === Number(value.slice(4)) : false
+      }
       return false
   }
 }
@@ -248,10 +284,11 @@ const STAR_DIST_DEFS = [5, 4, 3, 2, 1].map(n => ({ key: String(n), label: `${n}�
  */
 export function computeStats(scores: ScoreRecord[], songs: Song[], filter: StatsFilter): GroupedStats {
   const { charts, songIds } = collectCharts(songs, filter)
+  const starOf = buildStarResolver(songs)
 
   const scorable = scores.filter(s =>
     charts.has(chartKey(s.songId, s.levelIndex, s.songType)) &&
-    (filter.dimension !== 'rate' || matchRateValue(s, filter.value)),
+    (filter.dimension !== 'rate' || matchRateValue(s, filter.value, starOf)),
   )
 
   // 曲目总数 / 已游玩
@@ -299,21 +336,7 @@ export function computeStats(scores: ScoreRecord[], songs: Song[], filter: Stats
     count: scorable.filter(s => s.fsType != null && FS_ASC.indexOf(s.fsType) >= FS_ASC.indexOf(def.min)).length,
   }))
 
-  // 星数分布（互斥口径），需要曲库物量
-  const notesMap = new Map<string, number>()
-  for (const song of songs) {
-    for (const d of song.difficulties.standard) {
-      if (d.notes?.total) notesMap.set(chartKey(song.id, d.levelIndex, 'standard'), d.notes.total)
-    }
-    for (const d of song.difficulties.dx) {
-      if (d.notes?.total) notesMap.set(chartKey(song.id, d.levelIndex, 'dx'), d.notes.total)
-    }
-  }
-  const starOf = (s: ScoreRecord): number => {
-    const total = notesMap.get(chartKey(s.songId, s.levelIndex, s.songType))
-    if (!total || !(s.dxScore > 0)) return 0
-    return computeDxStar(s.dxScore, total).stars
-  }
+  // 星数分布（互斥口径），复用上面构建的解析器
   const starDist: AchievementDistEntry[] = STAR_DIST_DEFS.map(def => ({
     key: def.key,
     label: def.label,

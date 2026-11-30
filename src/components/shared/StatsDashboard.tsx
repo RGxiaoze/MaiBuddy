@@ -23,8 +23,8 @@ import { shouldShowLevelValue } from '@/utils/levelRange'
 import { useAliasVersion } from '@/hooks/useAliasVersion'
 import { formatVersionLabel } from '@/data/versions'
 import {
-  computeStats, getLevelTabs, getGenreTabs, getVersionTabs,
-  DIFFICULTY_TABS, RATE_TABS, FC_TABS, FS_TABS,
+  computeStats, getLevelTabs, getGenreTabs, getVersionTabs, buildStarResolver,
+  DIFFICULTY_TABS, RATE_TABS, FC_TABS, FS_TABS, STAR_TABS,
   type StatsDimension, type GroupedStats,
 } from '@/utils/stats'
 import type { LevelIndex, RateType } from '@/types'
@@ -42,6 +42,7 @@ const RATE_GROUPS: { title: string; tabs: { value: string; label: string }[] }[]
   { title: '评级', tabs: RATE_TABS },
   { title: 'FC', tabs: FC_TABS },
   { title: 'FS', tabs: FS_TABS },
+  { title: '星数', tabs: STAR_TABS },
 ]
 
 /** 统计区的一行：标题 + 若干「图标 / 达成数」项 */
@@ -155,7 +156,8 @@ export default function StatsDashboard() {
     }
     if (effectiveDrill.played) {
       const played = effectiveDrill.played
-      list = list.filter((s) => scores.some((sc) => sc.songId === s.id && matchRateValue(sc, played)))
+      const starOf = buildStarResolver(songs)
+      list = list.filter((s) => scores.some((sc) => sc.songId === s.id && matchRateValue(sc, played, starOf)))
     }
     return list
     // advancedFilters / sortBy / sortOrder / statsEpoch 变化时重新计算
