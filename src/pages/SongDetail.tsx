@@ -7,7 +7,7 @@ import { useNavigate, useParams } from 'react-router'
 import { Search, ChevronDown, ChevronUp } from 'lucide-react'
 import { useSongStore } from '@/store/songStore'
 import { useScoreStore } from '@/store/scoreStore'
-import { FC_LABELS, FS_LABELS, LEVEL_INDEX_MAP, LEVEL_LABELS, getCoverUrl } from '@/data/constants'
+import { FC_LABELS, FS_LABELS, LEVEL_INDEX_MAP, LEVEL_LABELS, RATE_COLORS, getCoverUrl } from '@/data/constants'
 import GradeBadge from '@/components/shared/GradeBadge'
 import type { ChartDifficulty, LevelIndex, Score } from '@/types'
 import type { ScoreRecord } from '@/db/database'
@@ -28,6 +28,17 @@ import { loadLevelHistory, getLevelPoints, getLevelHistoryYears } from '@/servic
 
 // 折线图按需加载：静态引入会把整个 ECharts 拖进详情页 chunk（实测 +1.1 MB）
 const LevelHistoryChart = lazy(() => import('@/components/charts/LevelHistoryChart'))
+
+/** 各档拟合定数的达成梯度文字色：评级沿用 RATE_COLORS，FC/AP 沿用成绩徽章配色 */
+const TIER_TEXT_COLORS: Record<string, string> = {
+  ss: RATE_COLORS.ss,
+  ssp: RATE_COLORS.ssp,
+  sss: RATE_COLORS.sss,
+  sssp: RATE_COLORS.sssp,
+  fc: '#4CAF50',
+  ap: '#FF9800',
+  app: '#F57C00',
+}
 
 export default function SongDetail() {
   const { songId } = useParams<{ songId: string }>()
@@ -510,7 +521,12 @@ export default function SongDetail() {
                       <tbody>
                         {tierRows.map((r) => (
                           <tr key={r.tier} className="border-t border-border/30">
-                            <td className="py-1 pr-2 whitespace-nowrap text-text-secondary">{r.label}</td>
+                            <td
+                              className="py-1 pr-2 whitespace-nowrap font-medium"
+                              style={TIER_TEXT_COLORS[r.tier] ? { color: TIER_TEXT_COLORS[r.tier] } : undefined}
+                            >
+                              {r.label}
+                            </td>
                             <td className="py-1 px-2 text-right tabular-nums font-medium text-text">
                               {r.fit == null
                                 ? <span className="text-text-tertiary">—</span>
