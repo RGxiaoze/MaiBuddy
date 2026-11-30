@@ -29,16 +29,19 @@ import { loadLevelHistory, getLevelPoints, getLevelHistoryYears } from '@/servic
 // 折线图按需加载：静态引入会把整个 ECharts 拖进详情页 chunk（实测 +1.1 MB）
 const LevelHistoryChart = lazy(() => import('@/components/charts/LevelHistoryChart'))
 
-/** 各档拟合定数的达成梯度文字色：评级沿用 RATE_COLORS，FC/AP 沿用成绩徽章配色 */
+/** 各档拟合定数的达成梯度文字色：评级沿用 RATE_COLORS，FC/AP 沿用成绩徽章配色。
+ *  SSS / SSS+ 走彩虹着色（与 GradeBadge 一致），银色白底对比度仅 1.9:1 不可读。 */
 const TIER_TEXT_COLORS: Record<string, string> = {
   ss: RATE_COLORS.ss,
   ssp: RATE_COLORS.ssp,
-  sss: RATE_COLORS.sss,
-  sssp: RATE_COLORS.sssp,
   fc: '#4CAF50',
   ap: '#FF9800',
   app: '#F57C00',
 }
+
+/** SSS / SSS+ 的逐字颜色（与 GradeBadge 的 SSS_CHAR_COLORS 保持一致） */
+const TIER_RAINBOW = ['#FFD700', '#3B82F6', '#EF4444']
+const TIER_PLUS_COLOR = '#FFD700'
 
 export default function SongDetail() {
   const { songId } = useParams<{ songId: string }>()
@@ -521,11 +524,19 @@ export default function SongDetail() {
                       <tbody>
                         {tierRows.map((r) => (
                           <tr key={r.tier} className="border-t border-border/30">
-                            <td
-                              className="py-1 pr-2 whitespace-nowrap font-medium"
-                              style={TIER_TEXT_COLORS[r.tier] ? { color: TIER_TEXT_COLORS[r.tier] } : undefined}
-                            >
-                              {r.label}
+                            <td className="py-1 pr-2 whitespace-nowrap font-medium">
+                              {r.tier === 'sss' || r.tier === 'sssp' ? (
+                                <>
+                                  <span className="text-text-secondary">{r.label.split('（')[0]}（</span>
+                                  {TIER_RAINBOW.map((color, i) => <span key={i} style={{ color }}>S</span>)}
+                                  {r.tier === 'sssp' && <span style={{ color: TIER_PLUS_COLOR }}>+</span>}
+                                  <span className="text-text-secondary">）</span>
+                                </>
+                              ) : (
+                                <span style={TIER_TEXT_COLORS[r.tier] ? { color: TIER_TEXT_COLORS[r.tier] } : undefined}>
+                                  {r.label}
+                                </span>
+                              )}
                             </td>
                             <td className="py-1 px-2 text-right tabular-nums font-medium text-text">
                               {r.fit == null
