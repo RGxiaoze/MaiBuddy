@@ -129,7 +129,7 @@ export default function ChartInfoCard({
                           SSS+：水鱼 {chartStats.fitDiffRaw!.toFixed(2)}
                           {chartStats.fitDiff >= chartStats.fitDiffRaw! ? ' + ' : ' − '}
                           {Math.abs(chartStats.fitDiff - chartStats.fitDiffRaw!).toFixed(2)}
-                          （{chartStats.installYear} {chartStats.installYearInferred ? '推断实装年校正' : '实装校正'}）
+                          （{chartStats.installYearInferred ? '约 ' : ''}{chartStats.installYear} 实装年校正）
                         </div>
                       )}
                       {sssCorr && (
@@ -137,7 +137,7 @@ export default function ChartInfoCard({
                           SSS：自算 {sssFitRaw!.toFixed(2)}
                           {sssFit! >= sssFitRaw! ? ' + ' : ' − '}
                           {Math.abs(sssFit! - sssFitRaw!).toFixed(2)}
-                          （{chartStats.installYear} {chartStats.installYearInferred ? '推断实装年校正' : '实装校正'}）
+                          （{chartStats.installYearInferred ? '约 ' : ''}{chartStats.installYear} 实装年校正）
                         </div>
                       )}
                     </div>
@@ -206,7 +206,14 @@ export default function ChartInfoCard({
                           className={`py-1 px-2 text-right tabular-nums font-medium ${r.fit != null ? fitDeviationClass(r.fit, currentDiff.levelValue) : 'text-text'}`}
                         >
                           {r.fit == null
-                            ? <span className="text-text-tertiary">—</span>
+                            ? (
+                              <span
+                                className="text-text-tertiary"
+                                title={r.tier === 'sss' && currentDiff.levelValue < 12
+                                  ? '定数低于 12 的谱面 SSS 率接近饱和，无区分度，因此不提供该档拟合'
+                                  : '该档无可用数据'}
+                              >—</span>
+                            )
                             : r.fit.toFixed(2)}
                         </td>
                         <td className="py-1 pl-2 text-right whitespace-nowrap">
