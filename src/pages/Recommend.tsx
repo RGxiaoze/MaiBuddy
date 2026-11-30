@@ -401,7 +401,7 @@ function PushGroup({ title, items, tagColor, defaultVisible }: {
     <div>
       <div className="flex items-center gap-2 mb-1">
         <span className="text-sm font-semibold text-text">{title}</span>
-        <span className="text-[10px] text-text-tertiary tabular-nums">{items.length} 条</span>
+        <span className="text-xs text-text-tertiary tabular-nums">{items.length} 条</span>
       </div>
 
       <div className="space-y-2">

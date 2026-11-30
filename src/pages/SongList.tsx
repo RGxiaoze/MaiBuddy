@@ -537,7 +537,7 @@ export default function SongList() {
             {/* OAuth 授权：两种环境都可用，是生产环境的主推方式 */}
             <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 sm:p-4 mb-3">
               <div className="flex items-center gap-2 mb-2">
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-primary text-white">水鱼</span>
+                <span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-primary text-white">水鱼</span>
                 <p className="text-xs text-text font-medium">通过水鱼账号授权，一步导入</p>
               </div>
               <button
@@ -550,7 +550,7 @@ export default function SongList() {
                 在你自己的水鱼账号页面完成登录与授权，本站接触不到你的密码。
               </p>
               {hasOAuthProxy() && (
-                <p className="text-[10px] text-text-tertiary mt-1">
+                <p className="text-xs text-text-tertiary mt-1">
                   需代理环境：境内未翻墙时授权会失败，请展开下方 Import-Token 导入
                 </p>
               )}
@@ -602,7 +602,7 @@ export default function SongList() {
             {/* 落雪：朋友的主力数据源，与水鱼并列 */}
             <div className="bg-accent/5 border border-accent/20 rounded-lg p-3 sm:p-4 mb-3">
               <div className="flex items-center gap-2 mb-2">
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-accent text-white">落雪</span>
+                <span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-accent text-white">落雪</span>
                 <p className="text-xs text-text font-medium">通过落雪咖啡屋账号导入</p>
               </div>
 
@@ -641,7 +641,7 @@ export default function SongList() {
                   >
                     {importing ? '导入中...' : '导入'}
                   </button>
-                  <p className="text-[10px] text-text-tertiary">密钥只用于本次请求，不会保存在本地。</p>
+                  <p className="text-xs text-text-tertiary">密钥只用于本次请求，不会保存在本地。</p>
                 </div>
               </details>
 

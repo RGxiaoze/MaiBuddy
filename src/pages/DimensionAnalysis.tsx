@@ -267,7 +267,7 @@ export default function DimensionAnalysis() {
                     <div className="text-lg font-bold" style={{ color: meta.color }}>
                       {playerDims[dim].toFixed(1)}
                     </div>
-                    <div className="text-[10px] text-text-secondary">{meta.name}</div>
+                    <div className="text-xs text-text-secondary">{meta.name}</div>
                   </div>
                 )
               })}
@@ -433,7 +433,7 @@ export default function DimensionAnalysis() {
                           >
                             <span className="flex items-center gap-2 min-w-0">
                               <span className="text-xs text-text truncate">{s.songTitle}</span>
-                              <span className="text-[10px] text-text-tertiary shrink-0">{s.levelValue.toFixed(1)}</span>
+                              <span className="text-xs text-text-tertiary shrink-0">{s.levelValue.toFixed(1)}</span>
                             </span>
                             <span className={`text-xs font-medium tabular-nums shrink-0 ml-2 ${maxGain.color}`}>
                               {maxGain.label} +{maxGain.gain}

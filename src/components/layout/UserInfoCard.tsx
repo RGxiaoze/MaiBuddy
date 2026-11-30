@@ -166,18 +166,18 @@ export default function UserInfoCard({ collapsed }: UserInfoCardProps) {
             <div className="flex items-baseline gap-2 flex-wrap">
               {localRating !== null && (
                 <span className="flex items-baseline gap-1" title="来自本地成绩">
-                  <span className="text-[10px] text-text-tertiary">本地</span>
+                  <span className="text-xs text-text-tertiary">本地</span>
                   <span className="text-base font-bold text-primary tabular-nums">{localRating}</span>
                 </span>
               )}
               {onlineRating !== null && (
                 <span className="flex items-baseline gap-1" title="来自在线查分，与本地成绩相互独立">
-                  <span className="text-[10px] text-text-tertiary">在线</span>
+                  <span className="text-xs text-text-tertiary">在线</span>
                   <span className="text-base font-bold text-accent tabular-nums">{onlineRating}</span>
                 </span>
               )}
             </div>
-            <span className="text-[10px] text-text-tertiary mt-0.5">{scores.length} 条本地成绩 · 点击管理</span>
+            <span className="text-xs text-text-tertiary mt-0.5">{scores.length} 条本地成绩 · 点击管理</span>
           </div>
         </button>
       ) : (
@@ -218,7 +218,7 @@ const MenuPanel = ({ items, ref }: {
         <Icon size={15} className={danger ? 'text-error' : 'text-text-secondary'} />
         <span className="flex-1 min-w-0">
           <span className="block text-xs font-medium">{label}</span>
-          <span className={`block text-[10px] truncate ${danger ? 'text-error/70' : 'text-text-tertiary'}`}>{desc}</span>
+          <span className={`block text-xs truncate ${danger ? 'text-error/70' : 'text-text-tertiary'}`}>{desc}</span>
         </span>
       </button>
     ))}

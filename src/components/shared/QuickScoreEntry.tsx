@@ -59,7 +59,7 @@ export default function QuickScoreEntry({ onClose }: { onClose: () => void }) {
                   className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-md text-left cursor-pointer border-none bg-transparent hover:bg-surface-light transition-colors"
                 >
                   <span className="text-sm font-medium text-text truncate">{song.title}</span>
-                  <span className="text-[10px] text-text-tertiary shrink-0">
+                  <span className="text-xs text-text-tertiary shrink-0">
                     {song.difficulties?.standard?.length ? `标 ${song.difficulties.standard.length} 难度` : ''}
                     {song.difficulties?.dx?.length ? ` DX ${song.difficulties.dx.length} 难度` : ''}
                   </span>
