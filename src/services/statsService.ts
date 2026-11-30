@@ -99,13 +99,10 @@ export const STDEV_LEVELS = [
  * 做线性回归，斜率 -1.132（R² 0.376）。
  *
  * 局限：单指标解释力有限。分段验证中 12~13.9 区间方向一致率 78%；
- * 低于 12 的谱面 SSS 率接近饱和（部分谱面 60%~90% 玩家都能 SSS），无区分度；
- * 15 级样本太少。因此只在 12 级以上展示。
+ * 低于 12 的谱面 SSS 率接近饱和（部分谱面 60%~90% 玩家都能 SSS），
+ * 该区间数值参考价值有限，由详情页表格的「可信度」列提示；15 级样本太少。
  */
 export const SSS_FIT_SLOPE = -1.132
-
-/** 推算 SSS 定数所需的最低官方定数 */
-export const SSS_FIT_MIN_LEVEL = 12
 
 /**
  * 推算「SSS 口径拟合定数」。
@@ -114,7 +111,7 @@ export const SSS_FIT_MIN_LEVEL = 12
  * （与本谱 SSS 率相关仅 -0.16）。这里改用「达到 SSS 及以上」的比例相对
  * 同官方定数档的偏差来估算。
  *
- * @returns SSS 口径定数；定数低于 12 或样本不足时返回 null
+ * @returns SSS 口径定数；样本不足时返回 null
  */
 /**
  * 「SSS 口径拟合定数」的**未校正**值。
@@ -123,7 +120,7 @@ export const SSS_FIT_MIN_LEVEL = 12
  * （与本谱 SSS 率相关仅 -0.16）。这里改用「达到 SSS 及以上」的比例相对
  * 同官方定数档的偏差来估算。
  *
- * @returns SSS 口径定数；定数低于 12 或样本不足时返回 null
+ * @returns SSS 口径定数；样本不足时返回 null
  */
 export function computeSssFitDiffRaw(
   chartStat: ChartStatSummary | undefined,
@@ -131,7 +128,6 @@ export function computeSssFitDiffRaw(
   officialLevelValue: number,
 ): number | null {
   if (!chartStat || !officialLevelAvg) return null
-  if (officialLevelValue < SSS_FIT_MIN_LEVEL) return null
   if (officialLevelAvg.chartCount < 3) return null
   const deviation = chartStat.cumSssRate - officialLevelAvg.cumSssRate
   return officialLevelValue + SSS_FIT_SLOPE * deviation
