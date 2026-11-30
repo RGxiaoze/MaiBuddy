@@ -109,10 +109,10 @@ export default function OAuthCallbackHandler() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in"
       onClick={status === 'done' ? dismissDone : undefined}
     >
-      <div className="bg-surface border border-border rounded-lg p-6 max-w-sm w-full text-center shadow-lg">
+      <div className="bg-surface border border-border rounded-lg p-6 max-w-sm w-full text-center shadow-lg animate-dialog-in">
         {status === 'working' && (
           <>
             <Loader2 size={28} className="mx-auto text-primary animate-spin" />

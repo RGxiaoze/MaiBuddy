@@ -6,6 +6,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { marked } from 'marked'
 import { BookOpen, ExternalLink, FileText, ChevronDown, ChevronRight } from 'lucide-react'
 import { REPO_URL } from '@/config/links'
+import { useScrollToTop } from '@/hooks/useScrollToTop'
 
 // 渲染前先关掉 marked 的原始 HTML 通道。
 // 文档来自本仓库 docs/，但 marked 默认放行 <img onerror> 这类标签，
@@ -20,6 +21,8 @@ interface DocEntry {
 }
 
 export default function Docs() {
+  // 进入本页时从顶部开始：从滚动过的页面切过来会继承 scrollY
+  useScrollToTop()
   const [docs, setDocs] = useState<DocEntry[] | null>(null)
   const [activePath, setActivePath] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)

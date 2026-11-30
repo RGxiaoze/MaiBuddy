@@ -12,6 +12,7 @@ import {
   Heart,
 } from 'lucide-react'
 import { ENABLE_DIMENSION_ANALYSIS } from '@/config/features'
+import { useScrollToTop } from '@/hooks/useScrollToTop'
 
 const Section = ({
   icon,
@@ -32,6 +33,8 @@ const Section = ({
 )
 
 export default function Guide() {
+  // 进入本页时从顶部开始：从滚动过的页面切过来会继承 scrollY
+  useScrollToTop()
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex items-center gap-2 sm:gap-3 mb-6 sm:mb-8">

@@ -25,6 +25,7 @@ import type { LevelPoint } from '@/utils/levelHistory'
 import { buildTierRows } from '@/utils/tierFit'
 import { loadLevelHistory, getLevelPoints, getLevelHistoryYears } from '@/services/levelHistoryService'
 import { getInstallYear } from '@/services/installYearService'
+import { useScrollToTop } from '@/hooks/useScrollToTop'
 
 export default function SongDetail() {
   const { songId } = useParams<{ songId: string }>()
@@ -43,6 +44,13 @@ export default function SongDetail() {
     if (typeof idx === 'number' && idx > 0) navigate(-1)
     else navigate('/songs')
   }
+
+  /**
+   * 从长列表滚着点进来时，路由本身不会重置滚动位置：详情页若继承了列表的
+   * scrollY，一进来就停在中段甚至底部。按 songId 触发，标 / DX 配对跳转也回到顶部。
+   * 返回列表时的位置还原由 SongResultList 自己负责。
+   */
+  useScrollToTop(songId)
 
   const { songs, loading, error, fetchSongs } = useSongStore()
   const { scores, fetchAllScores, loaded: scoresLoaded, deleteScore: deleteScoreAction } = useScoreStore()

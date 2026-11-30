@@ -9,6 +9,7 @@ import { usePlayerStore } from '@/store/playerStore'
 import { useScoreStore } from '@/store/scoreStore'
 import { useSongStore } from '@/store/songStore'
 import { useViewStateStore } from '@/store/viewStateStore'
+import { useScrollToTop } from '@/hooks/useScrollToTop'
 import QuickScoreEntry from '@/components/shared/QuickScoreEntry'
 import { exportScoresToFile } from '@/utils/exportScores'
 import B50TileCard from '@/components/shared/B50TileCard'
@@ -36,6 +37,8 @@ function StrategyPanel({ b50, scores, songs, theoreticalMax }: {
 }
 
 export default function PlayerInfo() {
+  // 进入本页时从顶部开始：从滚动过的页面切过来会继承 scrollY
+  useScrollToTop()
   // tab 放 store：从 B50 / 在线查分的曲目进详情再返回，不该被送回总览
   const activeTab = useViewStateStore((s) => s.stats.tab)
   const setActiveTab = useViewStateStore((s) => s.setStatsTab)

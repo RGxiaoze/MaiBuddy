@@ -170,6 +170,37 @@ input:-webkit-autofill {
   animation: slide-in 0.2s ease-out;
 }
 
+/* ── 进入动画 ──
+ * 参数对齐 shadcn/ui Dialog 与 tailwindcss-animate 的默认节奏：
+ * 200ms、只动 opacity 与 transform。项目没装 tailwindcss-animate，
+ * 所以 `animate-in fade-in zoom-in-95` 这类类名是无效的，按同样参数手写一份。
+ */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
+}
+/* Toast 自带 -translate-x-1/2 居中，关键帧里必须写全，否则会被 animation 覆盖掉 */
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, -8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+.animate-fade-in   { animation: fade-in 0.2s ease-out both; }
+.animate-dialog-in { animation: dialog-in 0.2s ease-out both; }
+.animate-toast-in  { animation: toast-in 0.2s ease-out both; }
+
+/* ── 无障碍：系统要求减少动效时全部关掉 ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ── iPhone 安全区域 ── */
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom, 0);

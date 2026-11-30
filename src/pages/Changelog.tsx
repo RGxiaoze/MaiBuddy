@@ -8,6 +8,7 @@
 import { useState } from 'react'
 import { History } from 'lucide-react'
 import { CHANGELOG, type ChangelogCommit, type ChangelogEntry } from '@/data/changelog.generated'
+import { useScrollToTop } from '@/hooks/useScrollToTop'
 
 const colorMap: Record<string, string> = {
   green: 'bg-green-100 text-green-700',
@@ -90,6 +91,8 @@ function DaySection({ entry }: { entry: ChangelogEntry }) {
 }
 
 export default function Changelog() {
+  // 进入本页时从顶部开始：从滚动过的页面切过来会继承 scrollY
+  useScrollToTop()
   const entries = CHANGELOG
 
   if (entries.length === 0) {

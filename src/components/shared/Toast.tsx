@@ -40,7 +40,7 @@ export default function Toast({ message, type = 'success', duration = 3000, onCl
       aria-live="polite"
       className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100vw-2rem)] w-max
                  flex items-start gap-2 px-4 py-2.5 rounded-lg shadow-lg
-                 bg-surface border border-border animate-in fade-in slide-in-from-top-2"
+                 bg-surface border border-border animate-toast-in"
       onClick={onClose}
     >
       <Icon size={16} className="shrink-0 mt-0.5" style={{ color }} />
