@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { NavLink, Link } from 'react-router'
 import { Music, User, BarChart3, BookOpen, ClipboardList, Sparkles } from 'lucide-react'
 import { ENABLE_DIMENSION_ANALYSIS } from '@/config/features'
+import { REPO_URL } from '@/config/links'
 import UserInfoCard from './UserInfoCard'
 
 const links = [
@@ -139,9 +140,9 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
                     <BookOpen size={14} className="inline mr-1" />开发文档
                   </Link>
                   <a
-                    href="#"
+                    href={REPO_URL}
                     className="text-xs text-text-tertiary hover:text-primary transition-colors no-underline"
-                    title="GitHub（暂未开放）"
+                    title="在 GitHub 查看项目源码"
                     target="_blank"
                     rel="noopener noreferrer"
                   >
