@@ -108,7 +108,7 @@ export default function RecommendCard({
                 // 全大写 + 加粗：玩家看到高难曲名容易误以为要打 Master，
                 // 实际推荐的可能只是 Expert，需要一眼看清是哪一档
                 <span
-                  className="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 tracking-wide"
+                  className="px-1.5 py-0.5 rounded text-xs font-semibold shrink-0 tracking-wide"
                   style={{ backgroundColor: levelMeta.badgeBg, color: levelMeta.badgeFg }}
                   title={`推荐难度：${LEVEL_LABELS[levelIndex as LevelIndex]}`}
                 >
@@ -117,7 +117,7 @@ export default function RecommendCard({
               )}
               {configTag && (
                 <span
-                  className="px-1 py-0.5 rounded text-[9px] font-medium shrink-0"
+                  className="px-1 py-0.5 rounded text-xs font-medium shrink-0"
                   style={{ backgroundColor: configTag.color + '20', color: configTag.color }}
                   title={configTag.desc}
                 >
@@ -158,14 +158,14 @@ export default function RecommendCard({
               <span className="text-base font-semibold text-success tabular-nums shrink-0">+{formatGain(gain)} 分</span>
             )}
             {tag && (
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0" style={{ backgroundColor: tagColor + '20', color: tagColor }}>
+              <span className="px-1.5 py-0.5 rounded text-xs font-medium shrink-0" style={{ backgroundColor: tagColor + '20', color: tagColor }}>
                 {tag}
               </span>
             )}
             {fitDelta !== undefined && Math.abs(fitDelta) >= FIT_DELTA_MIN && (
               // 带符号：-0.4 = 实际比标称容易（水分），+0.3 = 实际更难
               <span
-                className="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 tabular-nums"
+                className="px-1.5 py-0.5 rounded text-xs font-semibold shrink-0 tabular-nums"
                 style={{
                   backgroundColor: fitDeltaColor(fitDelta) + '1F',
                   color: fitDeltaColor(fitDelta),

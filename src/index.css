@@ -28,7 +28,9 @@
   /* ── 文字 ── */
   --color-text: #1A1C2E;
   --color-text-secondary: #5E6778;
-  --color-text-tertiary: #8B93A5;
+  /* 白底 4.98:1 / #F4F6FA 4.60:1 / #EBEEF3 4.28:1（原 #8B93A5 仅 3.08:1）。
+     bg-gray 上略低于 4.5，再压就得与 secondary 撞色，层级会消失。 */
+  --color-text-tertiary: #69707E;
 
   /* ── 语义色 ── */
   --color-success: #1E9E4A;
@@ -79,7 +81,8 @@
   --color-border-light: #252738;
   --color-text: #E4E6F0;
   --color-text-secondary: #9BA0B8;
-  --color-text-tertiary: #6B708A;
+  /* #1A1C24 底 4.92:1 / #1E2030 底 4.66:1（原 #6B708A 仅 3.49:1） */
+  --color-text-tertiary: #828A9E;
   /* 品牌色微调亮度 */
   --color-primary: #6BB8DD;
   --color-primary-light: #3D7BA0;

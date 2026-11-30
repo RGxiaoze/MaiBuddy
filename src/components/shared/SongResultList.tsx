@@ -127,26 +127,26 @@ export default function SongResultList({ songs, pageSize = DEFAULT_PAGE_SIZE, em
                       {levelLabels.map(({ idx, label, levelValue, badgeBg, badgeFg }) => (
                         <span key={idx} className="inline-flex items-center gap-0.5">
                           <span
-                            className={`${LEVEL_BADGE_CLASS} py-0.5 rounded text-[10px] font-medium leading-tight`}
+                            className={`${LEVEL_BADGE_CLASS} py-0.5 rounded text-xs font-medium leading-tight`}
                             style={{ backgroundColor: badgeBg, color: badgeFg }}
                           >
                             {label}
                           </span>
                           {showLevelValue && levelValue > 0 && (
-                            <span className="text-[10px] text-text-tertiary tabular-nums">{levelValue.toFixed(1)}</span>
+                            <span className="text-xs text-text-tertiary tabular-nums">{levelValue.toFixed(1)}</span>
                           )}
                         </span>
                       ))}
                       {song.difficulties.standard.length > 0 && (
                         <span
-                          className={`px-1 py-0.5 rounded text-[9px] leading-tight border border-border/50 shrink-0
+                          className={`px-1 py-0.5 rounded text-xs leading-tight border border-border/50 shrink-0
                             ${hasPair ? 'cursor-pointer hover:border-primary' : 'text-text-tertiary bg-surface-light'}`}
                           onClick={(e) => { if (hasPair && pair?.standard) { e.stopPropagation(); navigate('/songs/' + pair.standard.id) } }}
                         >标</span>
                       )}
                       {song.difficulties.dx.length > 0 && (
                         <span
-                          className={`px-1 py-0.5 rounded text-[9px] leading-tight shrink-0
+                          className={`px-1 py-0.5 rounded text-xs leading-tight shrink-0
                             ${hasPair ? 'cursor-pointer hover:bg-primary/20' : 'text-primary bg-primary/10'}`}
                           onClick={(e) => { if (hasPair && pair?.dx) { e.stopPropagation(); navigate('/songs/' + pair.dx.id) } }}
                         >DX</span>
@@ -160,14 +160,14 @@ export default function SongResultList({ songs, pageSize = DEFAULT_PAGE_SIZE, em
                     <span className="font-medium text-sm text-text truncate">{song.title}</span>
                     {song.difficulties.standard.length > 0 && (
                       <span
-                        className={`px-1 py-0.5 rounded text-[9px] leading-tight border border-border/50 shrink-0
+                        className={`px-1 py-0.5 rounded text-xs leading-tight border border-border/50 shrink-0
                           ${hasPair ? 'cursor-pointer hover:border-primary' : 'text-text-tertiary bg-surface-light'}`}
                         onClick={(e) => { if (hasPair && pair?.standard) { e.stopPropagation(); navigate('/songs/' + pair.standard.id) } }}
                       >标</span>
                     )}
                     {song.difficulties.dx.length > 0 && (
                       <span
-                        className={`px-1 py-0.5 rounded text-[9px] leading-tight shrink-0
+                        className={`px-1 py-0.5 rounded text-xs leading-tight shrink-0
                           ${hasPair ? 'cursor-pointer hover:bg-primary/20' : 'text-primary bg-primary/10'}`}
                         onClick={(e) => { if (hasPair && pair?.dx) { e.stopPropagation(); navigate('/songs/' + pair.dx.id) } }}
                       >DX</span>
@@ -195,13 +195,13 @@ export default function SongResultList({ songs, pageSize = DEFAULT_PAGE_SIZE, em
                           {label}
                         </span>
                         {showLevelValue && levelValue > 0 && (
-                          <span className="text-[10px] text-text-tertiary tabular-nums">{levelValue.toFixed(1)}</span>
+                          <span className="text-xs text-text-tertiary tabular-nums">{levelValue.toFixed(1)}</span>
                         )}
                       </span>
                     ))}
                   </div>
                   <span className="text-xs text-text-secondary tabular-nums w-14 text-right">{song.bpm}</span>
-                  <span className="text-[10px] text-text-tertiary w-16 text-right">{song.from}</span>
+                  <span className="text-xs text-text-tertiary w-16 text-right">{song.from}</span>
                 </div>
               </button>
             ))}

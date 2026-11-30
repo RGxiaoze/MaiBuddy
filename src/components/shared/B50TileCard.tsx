@@ -71,7 +71,7 @@ export default function B50TileCard({
         {/* 评级 + 达成率：移动端 3 列卡片窄，降到 2 位小数避免截断；桌面保留 4 位 */}
         <div className="flex items-center justify-between gap-1">
           <GradeBadge rate={rate as import('@/types').RateType} />
-          <span className="tabular-nums text-[10px] md:text-xs font-semibold text-text truncate">
+          <span className="tabular-nums text-xs md:text-xs font-semibold text-text truncate">
             <span className="md:hidden">{achievements.toFixed(2)}%</span>
             <span className="hidden md:inline">{achievements.toFixed(4)}%</span>
           </span>
@@ -81,8 +81,8 @@ export default function B50TileCard({
         <span className="text-xs font-medium text-text leading-snug line-clamp-2 min-h-[2em]" title={title}>{title}</span>
 
         {/* 定数 + FC/FS */}
-        <div className="flex items-center gap-1.5 text-[10px]">
-          <span className={`${LEVEL_BADGE_CLASS} py-px rounded text-[9px] font-medium`} style={{ backgroundColor: levelColors.badgeBg, color: levelColors.badgeFg }}>{levelValue.toFixed(1)}</span>
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className={`${LEVEL_BADGE_CLASS} py-px rounded text-xs font-medium`} style={{ backgroundColor: levelColors.badgeBg, color: levelColors.badgeFg }}>{levelValue.toFixed(1)}</span>
           {(fcType || fsType) && (
             <span className="text-success font-medium truncate">
               {fcType && FC_LABELS[fcType]}{fsType && ` ${FS_LABELS[fsType]}`}

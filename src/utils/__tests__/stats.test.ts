@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  computeStats, getLevelTabs, getGenreTabs,
-  DIFFICULTY_TABS, RATE_TABS, FC_TABS, FS_TABS,
+  computeStats, getLevelTabs, getGenreTabs, buildStarResolver, matchRateValue,
+  DIFFICULTY_TABS, RATE_TABS, FC_TABS, FS_TABS, STAR_TABS,
   type StatsFilter,
 } from '@/utils/stats'
 import type { ScoreRecord } from '@/db/database'
@@ -79,7 +79,7 @@ describe('computeStats — 基础统计', () => {
     expect(s.apPlusCount).toBe(0)
     expect(s.maxLevelValue).toBe(0)
     expect(s.maxLevelTitle).toBe('')
-    expect(s.rateDist.map(r => r.count)).toEqual([0, 0, 0, 0])
+    expect(s.rateDist.map(r => r.count)).toEqual([0, 0, 0, 0, 0, 0, 0])
   })
 
   it('全部维度应统计全部曲目与全部成绩', () => {
@@ -92,12 +92,28 @@ describe('computeStats — 基础统计', () => {
     expect(s.apPlusCount).toBe(0)         // s1 是 ap 而非 app
     expect(s.maxLevelValue).toBe(14.8)
     expect(s.maxLevelTitle).toBe('Song1')
-    expect(s.rateDist).toEqual([
-      { key: 'sssp', label: 'SSS+', count: 1 },
-      { key: 'sss', label: 'SSS', count: 1 },
-      { key: 'ss', label: 'SS', count: 1 },
-      { key: 's', label: 'S', count: 0 },
-    ])
+    // 累计口径：sssp / ss / sss / aaa 四条成绩
+    expect(s.rateDist.map(r => r.key)).toEqual(['clear', 's', 'sp', 'ss', 'ssp', 'sss', 'sssp'])
+    expect(s.rateDist.map(r => r.count)).toEqual([4, 3, 3, 3, 2, 2, 1])
+    // FC / FS 同为累计口径
+    expect(s.fcDist.map(r => r.count)).toEqual([3, 2, 1, 0])
+    expect(s.fsDist.map(r => r.count)).toEqual([2, 2, 1, 1])
+    // 测试曲面无物量，星数无法计算
+    expect(s.starDist.map(r => r.count)).toEqual([0, 0, 0, 0, 0])
+  })
+
+  it('星数分布按 dxScore 与物量的比例分档', () => {
+    const songs = [makeSong({
+      id: 1,
+      difficulties: {
+        standard: [makeDiff({ levelIndex: 3, notes: { total: 1000, tap: 1000, hold: 0, slide: 0, touch: 0, break: 0 } })],
+        dx: [],
+      },
+    })]
+    // 物量 1000 → 理论满值 3000；2700/3000 = 90% → 2 星
+    const scores = [makeScore({ songId: 1, levelIndex: 3, songType: 'standard', dxScore: 2700 })]
+    const s = computeStats(scores, songs, allFilter)
+    expect(s.starDist.map(r => r.count)).toEqual([0, 0, 0, 1, 0])
   })
 
   it('同曲多难度成绩应全部计入（不按曲目去重）', () => {
@@ -211,5 +227,37 @@ describe('标签生成器', () => {
   it('getGenreTabs 应去重并按中文排序', () => {
     const tabs = getGenreTabs(makeSongs())
     expect(tabs.map(t => t.label)).toEqual(['全部', '东方Project', '流行&动漫'])
+  })
+})
+
+describe('星数筛选', () => {
+  const starSongs = [makeSong({
+    id: 1,
+    difficulties: {
+      standard: [makeDiff({ levelIndex: 3, notes: { total: 1000, tap: 1000, hold: 0, slide: 0, touch: 0, break: 0 } })],
+      dx: [],
+    },
+  })]
+  // 物量 1000 → 理论满值 3000；2700 / 3000 = 90% → 2 星
+  const score90 = () => makeScore({ songId: 1, levelIndex: 3, songType: 'standard', dxScore: 2700 })
+
+  it('STAR_TABS 应按 5★ 到 1★ 排列', () => {
+    expect(STAR_TABS.map(t => t.label)).toEqual(['5★', '4★', '3★', '2★', '1★'])
+    expect(STAR_TABS.map(t => t.value)).toEqual(['star5', 'star4', 'star3', 'star2', 'star1'])
+  })
+
+  it('buildStarResolver 按 dxScore 与物量的比例换算星数', () => {
+    const starOf = buildStarResolver(starSongs)
+    expect(starOf(score90())).toBe(2)
+    // 曲库查不到物量时返回 0，不参与任何星级
+    expect(starOf(makeScore({ songId: 99, levelIndex: 3, songType: 'standard', dxScore: 2700 }))).toBe(0)
+  })
+
+  it('matchRateValue 支持 star 取值', () => {
+    const starOf = buildStarResolver(starSongs)
+    expect(matchRateValue(score90(), 'star2', starOf)).toBe(true)
+    expect(matchRateValue(score90(), 'star3', starOf)).toBe(false)
+    // 未传解析器时不应抛错，也不匹配
+    expect(matchRateValue(score90(), 'star2')).toBe(false)
   })
 })

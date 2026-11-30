@@ -25,9 +25,10 @@ describe('installYearService', () => {
 })
 
 describe('拟合定数的版本校正常量', () => {
-  it('只对偏差显著的年份校正（2024 / 2026）', () => {
-    expect(FIT_DIFF_YEAR_CORRECTION[2024]).toBe(0.12)
-    expect(FIT_DIFF_YEAR_CORRECTION[2026]).toBe(0.24)
+  it('只对偏差显著的年份校正（2024 / 2025 / 2026）', () => {
+    expect(FIT_DIFF_YEAR_CORRECTION[2024]).toBe(0.11)
+    expect(FIT_DIFF_YEAR_CORRECTION[2025]).toBe(0.15)
+    expect(FIT_DIFF_YEAR_CORRECTION[2026]).toBe(0.26)
   })
 
   it('偏差 <0.06 的年份不校正', () => {
@@ -38,6 +39,7 @@ describe('拟合定数的版本校正常量', () => {
   })
 
   it('SSS 口径的校正幅度小于 fit_diff（斜率更平）', () => {
+    expect(SSS_FIT_YEAR_CORRECTION[2025]).toBe(0.08)
     expect(SSS_FIT_YEAR_CORRECTION[2026]).toBe(0.15)
     expect(SSS_FIT_YEAR_CORRECTION[2026]!).toBeLessThan(FIT_DIFF_YEAR_CORRECTION[2026]!)
   })

@@ -41,9 +41,10 @@ describe('inferInstallYearFromVersion — install-year 缺失时的兜底', () =
 
   it('较早的 DX 版本推断到对应年份', () => {
     expect(inferInstallYearFromVersion(800)).toBe(2020)
-    expect(inferInstallYearFromVersion(850)).toBe(2021)
-    expect(inferInstallYearFromVersion(870)).toBe(2022)
-    expect(inferInstallYearFromVersion(890)).toBe(2023)
+    expect(inferInstallYearFromVersion(820)).toBe(2021)
+    expect(inferInstallYearFromVersion(850)).toBe(2022)
+    expect(inferInstallYearFromVersion(870)).toBe(2023)
+    expect(inferInstallYearFromVersion(890)).toBe(2024)
   })
 
   it('旧框曲（version ≤ 700）不推断', () => {

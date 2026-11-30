@@ -7,7 +7,7 @@ import { useNavigate, useParams } from 'react-router'
 import { Search, ChevronDown, ChevronUp } from 'lucide-react'
 import { useSongStore } from '@/store/songStore'
 import { useScoreStore } from '@/store/scoreStore'
-import { FC_LABELS, FS_LABELS, LEVEL_INDEX_MAP, LEVEL_LABELS, getCoverUrl } from '@/data/constants'
+import { FC_LABELS, FS_LABELS, LEVEL_INDEX_MAP, LEVEL_LABELS, RATE_COLORS, getCoverUrl } from '@/data/constants'
 import GradeBadge from '@/components/shared/GradeBadge'
 import type { ChartDifficulty, LevelIndex, Score } from '@/types'
 import type { ScoreRecord } from '@/db/database'
@@ -20,13 +20,40 @@ import { formatDesignerName } from '@/data/designer-aliases'
 import { useBackgroundStore } from '@/store/backgroundStore'
 import { formatVersionLabel } from '@/data/versions'
 import ScoreForm from '@/components/shared/ScoreForm'
-import { loadStats, getChartStats, getLevelAvg, getFitDiffAvg, getOfficialLevelAvg, STDEV_LEVELS, computeSssFitDiff, computeSssFitDiffRaw, getRateRank } from '@/services/statsService'
+import RankPreviewDialog from '@/components/shared/RankPreviewDialog'
+import { loadStats, getChartStats, getLevelAvg, getFitDiffAvg, getOfficialLevelAvg, STDEV_LEVELS, computeSssFitDiff, computeSssFitDiffRaw, getRateRank, type RateMetric } from '@/services/statsService'
 import { summarizeChanges, buildChartSeries, type LevelPoint } from '@/utils/levelHistory'
 import { buildTierRows, CONFIDENCE_LABELS } from '@/utils/tierFit'
 import { loadLevelHistory, getLevelPoints, getLevelHistoryYears } from '@/services/levelHistoryService'
 
 // 折线图按需加载：静态引入会把整个 ECharts 拖进详情页 chunk（实测 +1.1 MB）
 const LevelHistoryChart = lazy(() => import('@/components/charts/LevelHistoryChart'))
+
+/** 各档拟合定数的达成梯度文字色：评级沿用 RATE_COLORS，FC/AP 沿用成绩徽章配色。
+ *  SSS / SSS+ 走彩虹着色（与 GradeBadge 一致），银色白底对比度仅 1.9:1 不可读。 */
+const TIER_TEXT_COLORS: Record<string, string> = {
+  ss: RATE_COLORS.ss,
+  ssp: RATE_COLORS.ssp,
+  fc: '#4CAF50',
+  ap: '#FF9800',
+  app: '#F57C00',
+}
+
+/** SSS / SSS+ 的逐字颜色（与 GradeBadge 的 SSS_CHAR_COLORS 保持一致） */
+const TIER_RAINBOW = ['#FFD700', '#3B82F6', '#EF4444']
+const TIER_PLUS_COLOR = '#FFD700'
+
+/**
+ * 拟合定数相对官标的偏离着色 —— 上方「拟合定数」一行与下方分档表格共用同一套规则。
+ * 阈值 0.2：开发日志 2026-11-11 记「体感上 0.2 就是天差地别」，低于它视为同一难度。
+ * 方向与率差相反 —— 定数越低越容易，所以偏低是绿、偏高是红。
+ */
+function fitDeviationClass(fit: number, official: number): string {
+  const delta = fit - official
+  if (delta <= -0.2) return 'text-success'
+  if (delta >= 0.2) return 'text-error'
+  return 'text-text'
+}
 
 export default function SongDetail() {
   const { songId } = useParams<{ songId: string }>()
@@ -67,6 +94,8 @@ export default function SongDetail() {
   const [statsLoaded, setStatsLoaded] = useState(false)
   // 主图渐进加载：先用 192px 缩略图占位，full 原图 onLoad 后淡入覆盖
   const [coverLoaded, setCoverLoaded] = useState(false)
+  /** 排名预览弹窗：点三率卡的「同档第 N」打开 */
+  const [rankPreview, setRankPreview] = useState<{ metric: RateMetric; levelValue: number; rate: number } | null>(null)
   useEffect(() => { setCoverLoaded(false) }, [song?.id])
 
   // 定数变迁历史：数据文件很小（只存变化点），进页面就加载；
@@ -258,6 +287,13 @@ export default function SongDetail() {
   // ---- Render ----
   return (
     <div className="max-w-3xl">
+      <RankPreviewDialog
+        open={rankPreview !== null}
+        onClose={() => setRankPreview(null)}
+        levelValue={rankPreview?.levelValue ?? 0}
+        metric={rankPreview?.metric ?? 'sss'}
+        currentRate={rankPreview?.rate ?? 0}
+      />
       {/* Back link */}
       <button
         onClick={() => navigate('/songs')}
@@ -345,7 +381,7 @@ export default function SongDetail() {
           {pairedSong && (
             <button
               onClick={() => navigate(`/songs/${pairedSong.id}`)}
-              className="px-2 py-1 rounded-md text-[10px] font-medium cursor-pointer border border-border
+              className="px-2 py-1 rounded-md text-xs font-medium cursor-pointer border border-border
                          bg-surface text-text-secondary hover:border-primary hover:text-primary transition-colors shrink-0"
             >
               {pairedSong.difficulties.standard.length > 0 ? '标' : 'DX'} 版
@@ -398,13 +434,6 @@ export default function SongDetail() {
             {chartStats?.fitDiff != null && (
               <div className="sm:col-span-2">
                 {(() => {
-                  const official = currentDiff.levelValue
-                  const color = (v: number) => {
-                    const d = official - v
-                    if (d >= 0.3) return 'text-success'
-                    if (d <= -0.3) return 'text-error'
-                    return 'text-primary'
-                  }
                   const fitCorr = chartStats.fitDiffRaw != null
                     && chartStats.installYear != null
                     && Math.abs(chartStats.fitDiff - chartStats.fitDiffRaw) > 0.005
@@ -415,13 +444,13 @@ export default function SongDetail() {
                     <details className="group">
                       <summary className="list-none cursor-pointer flex items-center gap-1.5 flex-wrap">
                         <span className="text-text-secondary">拟合定数</span>
-                        <strong className={`text-base tabular-nums ${color(chartStats.fitDiff)}`}>
+                        <strong className={`text-base tabular-nums ${fitDeviationClass(chartStats.fitDiff, currentDiff.levelValue)}`}>
                           {chartStats.fitDiff.toFixed(2)}
                         </strong>
                         <span className="text-[11px] text-text-tertiary">SSS+</span>
                         {sssFit != null && (
                           <>
-                            <strong className={`text-base tabular-nums ml-1 ${color(sssFit)}`}>
+                            <strong className={`text-base tabular-nums ml-1 ${fitDeviationClass(sssFit, currentDiff.levelValue)}`}>
                               {sssFit.toFixed(2)}
                             </strong>
                             <span className="text-[11px] text-text-tertiary">SSS</span>
@@ -500,8 +529,23 @@ export default function SongDetail() {
                       <tbody>
                         {tierRows.map((r) => (
                           <tr key={r.tier} className="border-t border-border/30">
-                            <td className="py-1 pr-2 whitespace-nowrap text-text-secondary">{r.label}</td>
-                            <td className="py-1 px-2 text-right tabular-nums font-medium text-text">
+                            <td className="py-1 pr-2 whitespace-nowrap font-medium">
+                              {r.tier === 'sss' || r.tier === 'sssp' ? (
+                                <>
+                                  <span className="text-text-secondary">{r.label.split('（')[0]}（</span>
+                                  {TIER_RAINBOW.map((color, i) => <span key={i} style={{ color }}>S</span>)}
+                                  {r.tier === 'sssp' && <span style={{ color: TIER_PLUS_COLOR }}>+</span>}
+                                  <span className="text-text-secondary">）</span>
+                                </>
+                              ) : (
+                                <span style={TIER_TEXT_COLORS[r.tier] ? { color: TIER_TEXT_COLORS[r.tier] } : undefined}>
+                                  {r.label}
+                                </span>
+                              )}
+                            </td>
+                            <td
+                              className={`py-1 px-2 text-right tabular-nums font-medium ${r.fit != null && currentDiff ? fitDeviationClass(r.fit, currentDiff.levelValue) : 'text-text'}`}
+                            >
                               {r.fit == null
                                 ? <span className="text-text-tertiary">—</span>
                                 : r.fit.toFixed(2)}
@@ -596,6 +640,7 @@ export default function SongDetail() {
               fitDiffCount={fitDiffAvg?.chartCount}
               fitDiffValue={chartStats.fitDiff}
               rank={currentDiff ? getRateRank(currentDiff.levelValue, 'sss', chartStats.sssRate) : null}
+              onRankClick={currentDiff ? () => setRankPreview({ metric: 'sss', levelValue: currentDiff.levelValue, rate: chartStats.sssRate }) : undefined}
             />
 
             {/* SSS+ Rate */}
@@ -611,6 +656,7 @@ export default function SongDetail() {
               fitDiffCount={fitDiffAvg?.chartCount}
               fitDiffValue={chartStats.fitDiff}
               rank={currentDiff ? getRateRank(currentDiff.levelValue, 'sssPlus', chartStats.sssPlusRate) : null}
+              onRankClick={currentDiff ? () => setRankPreview({ metric: 'sssPlus', levelValue: currentDiff.levelValue, rate: chartStats.sssPlusRate }) : undefined}
             />
 
             {/* AP Rate */}
@@ -626,6 +672,7 @@ export default function SongDetail() {
               fitDiffCount={fitDiffAvg?.chartCount}
               fitDiffValue={chartStats.fitDiff}
               rank={currentDiff ? getRateRank(currentDiff.levelValue, 'ap', chartStats.apRate) : null}
+              onRankClick={currentDiff ? () => setRankPreview({ metric: 'ap', levelValue: currentDiff.levelValue, rate: chartStats.apRate }) : undefined}
             />
           </div>
 
@@ -743,7 +790,7 @@ function ScoreMobileCard({ score, allDiffs, onEdit, onDelete }: { score: ScoreRe
     <div className="bg-bg-gray rounded-lg p-3 space-y-1.5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-medium" style={{ backgroundColor: levelColors.badgeBg, color: levelColors.badgeFg }}>
+          <span className="px-1.5 py-0.5 rounded text-xs font-medium" style={{ backgroundColor: levelColors.badgeBg, color: levelColors.badgeFg }}>
             {LEVEL_LABELS[score.levelIndex as LevelIndex]}
           </span>
           <span className="tabular-nums font-semibold text-sm">{score.achievements.toFixed(4)}%</span>
@@ -895,7 +942,7 @@ function diffWord(d: number): string {
  * 其余参照收进「更多对比」折叠区，避免三行术语并列造成困惑。
  * 15 级谱面全服仅 3 首，同级 / 同官标对比无统计意义，直接隐藏。
  */
-function RateDiffCard({ label, rate, levelAvg, officialLevelAvgRate, officialLevelCount, levelValue, levelLabel, fitDiffAvgRate, fitDiffCount, fitDiffValue, rank }: {
+function RateDiffCard({ label, rate, levelAvg, officialLevelAvgRate, officialLevelCount, levelValue, levelLabel, fitDiffAvgRate, fitDiffCount, fitDiffValue, rank, onRankClick }: {
   label: string
   rate: number
   levelAvg?: number
@@ -908,6 +955,8 @@ function RateDiffCard({ label, rate, levelAvg, officialLevelAvgRate, officialLev
   fitDiffValue?: number
   /** 同官方定数档内的位次（1 = 最容易） */
   rank?: { rank: number; total: number } | null
+  /** 点击位次打开同档榜单 */
+  onRankClick?: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
   const pct = (rate * 100).toFixed(1)
@@ -942,9 +991,12 @@ function RateDiffCard({ label, rate, levelAvg, officialLevelAvgRate, officialLev
       <div className="text-lg font-bold text-text tabular-nums">{pct}%</div>
 
       {rank ? (
-        <div className="text-xs font-semibold text-text-secondary tabular-nums mt-1">
-          同档第 {rank.rank}
-        </div>
+        <button
+          onClick={onRankClick}
+          className="text-xs font-semibold text-text-secondary tabular-nums mt-1 hover:text-primary hover:underline cursor-pointer border-none bg-transparent p-0 text-left"
+        >
+          同档第 {rank.rank} / {rank.total}
+        </button>
       ) : primary ? (
         <>
           <div className="text-[11px] mt-1 text-text-tertiary truncate">
@@ -964,12 +1016,12 @@ function RateDiffCard({ label, rate, levelAvg, officialLevelAvgRate, officialLev
         <>
           <button
             onClick={() => setExpanded(v => !v)}
-            className="text-[10px] text-text-tertiary mt-1.5 cursor-pointer border-none bg-transparent p-0 hover:text-primary"
+            className="text-xs text-text-tertiary mt-1.5 cursor-pointer border-none bg-transparent p-0 hover:text-primary"
           >
             {expanded ? '▾ 收起对比' : '▸ 更多对比'}
           </button>
           {expanded && rest.map(c => (
-            <div key={c.key} className="text-[10px] mt-0.5 tabular-nums" style={{ color: getDiffColor(c.diff, label) }}>
+            <div key={c.key} className="text-xs mt-0.5 tabular-nums" style={{ color: getDiffColor(c.diff, label) }}>
               {c.name} {c.ref}：{diffWord(c.diff)}（{diffSign(c.diff)}%）
             </div>
           ))}

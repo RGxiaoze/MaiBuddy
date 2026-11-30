@@ -106,9 +106,9 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
                 <div className="leading-relaxed">
                   <p className="text-text-secondary font-medium mb-1">数据来源</p>
                   <p>Diving-Fish API</p>
-                  <p className="text-[10px]">maimaidxprober · 曲目/成绩/统计</p>
+                  <p className="text-xs">maimaidxprober · 曲目/成绩/统计</p>
                   <p>Yuzu-ChaN 社区别名</p>
-                  <p className="text-[10px]">maimaiDX 社区别名数据库</p>
+                  <p className="text-xs">maimaiDX 社区别名数据库</p>
                 </div>
                 <div className="leading-relaxed">
                   <p className="text-text-secondary font-medium mb-1">参考项目</p>
@@ -151,7 +151,7 @@ export default function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose
                 </div>
               </>
             ) : (
-              <div className="space-y-1 text-[10px]">
+              <div className="space-y-1 text-xs">
                 <p className="font-medium text-text-secondary">v0.4.0</p>
                 <Link to="/docs" onClick={onMobileClose} className="text-primary hover:underline block">
                   <BookOpen size={16} />
