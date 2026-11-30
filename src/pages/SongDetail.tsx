@@ -43,6 +43,18 @@ const TIER_TEXT_COLORS: Record<string, string> = {
 const TIER_RAINBOW = ['#FFD700', '#3B82F6', '#EF4444']
 const TIER_PLUS_COLOR = '#FFD700'
 
+/**
+ * 拟合定数相对官标的偏离着色。
+ * 阈值 0.2：开发日志 2026-11-11 记「体感上 0.2 就是天差地别」，低于它视为同一难度。
+ * 方向与率差相反 —— 定数越低越容易，所以偏低是绿、偏高是红。
+ */
+function fitDeviationColor(fit: number, official: number): string | undefined {
+  const delta = fit - official
+  if (delta <= -0.2) return '#22c55e'
+  if (delta >= 0.2) return '#ef4444'
+  return undefined
+}
+
 export default function SongDetail() {
   const { songId } = useParams<{ songId: string }>()
   const navigate = useNavigate()
@@ -538,7 +550,12 @@ export default function SongDetail() {
                                 </span>
                               )}
                             </td>
-                            <td className="py-1 px-2 text-right tabular-nums font-medium text-text">
+                            <td
+                              className="py-1 px-2 text-right tabular-nums font-medium text-text"
+                              style={r.fit != null && currentDiff
+                                ? { color: fitDeviationColor(r.fit, currentDiff.levelValue) }
+                                : undefined}
+                            >
                               {r.fit == null
                                 ? <span className="text-text-tertiary">—</span>
                                 : r.fit.toFixed(2)}

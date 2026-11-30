@@ -17,11 +17,10 @@ import SongResultList from './SongResultList'
 import SelectMenu, { type SelectOption } from './SelectMenu'
 import GradeBadge from './GradeBadge'
 import AchievementBadge from './AchievementBadge'
-import { buildScoreStats } from '@/utils/songSort'
+import { buildScoreStats, sortSongs } from '@/utils/songSort'
 import { matchRateValue } from '@/utils/stats'
-import { shouldShowLevelValue } from '@/utils/levelRange'
-import { useAliasVersion } from '@/hooks/useAliasVersion'
 import { formatVersionLabel } from '@/data/versions'
+import { UTAGE_ID_THRESHOLD } from '@/config/algorithms'
 import {
   computeStats, getLevelTabs, getGenreTabs, getVersionTabs, buildStarResolver,
   DIFFICULTY_TABS, RATE_TABS, FC_TABS, FS_TABS, STAR_TABS,
@@ -71,13 +70,9 @@ interface DrillState {
 export default function StatsDashboard() {
   const { scores } = useScoreStore()
   const { songs } = useSongStore()
-  const getFilteredSongs = useSongStore((s) => s.getFilteredSongs)
-  const advancedFilters = useSongStore((s) => s.advancedFilters)
   const sortBy = useSongStore((s) => s.sortBy)
   const sortOrder = useSongStore((s) => s.sortOrder)
   const statsEpoch = useSongStore((s) => s.statsEpoch)
-  // 别名到货后触发钻取列表重算
-  const aliasVersion = useAliasVersion()
 
   // ---- 筛选状态 ----
   const [dimension, setDimension] = useState<StatsDimension>('difficulty')
@@ -144,7 +139,9 @@ export default function StatsDashboard() {
   // 列表跟随上方维度：baseDrill 打底，点统计卡设置的 drill 覆盖其同名字段
   const effectiveDrill = { ...baseDrill(), ...drill }
   const drilledSongs = useMemo(() => {
-    let list = getFilteredSongs(undefined, scoreStats)
+    // 刻意不走 getFilteredSongs：那条路径会带上检索页的搜索词与筛选条件，
+    // 两页的筛选应互不影响，这里只按本页维度（effectiveDrill）过滤
+    let list = songs.filter((s) => s.id < UTAGE_ID_THRESHOLD)
     const diffsOf = (s: typeof list[number]) => [...s.difficulties.standard, ...s.difficulties.dx]
 
     if (effectiveDrill.level) list = list.filter((s) => diffsOf(s).some((d) => d.level === effectiveDrill.level))
@@ -159,10 +156,10 @@ export default function StatsDashboard() {
       const starOf = buildStarResolver(songs)
       list = list.filter((s) => scores.some((sc) => sc.songId === s.id && matchRateValue(sc, played, starOf)))
     }
-    return list
-    // advancedFilters / sortBy / sortOrder / statsEpoch 变化时重新计算
+    return sortSongs(list, { sortBy, sortOrder, scoreStats })
+    // sortBy / sortOrder / statsEpoch 变化时重新计算
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [songs, scores, scoreStats, drill, dimension, value, difficulty, getFilteredSongs, advancedFilters, sortBy, sortOrder, statsEpoch, aliasVersion])
+  }, [songs, scores, scoreStats, drill, dimension, value, difficulty, sortBy, sortOrder, statsEpoch])
 
   if (!stats) {
     return (
@@ -294,7 +291,7 @@ export default function StatsDashboard() {
           <SongSortBar compact />
         </div>
 
-        <SongResultList songs={drilledSongs} pageSize={20} showLevelValue={shouldShowLevelValue(advancedFilters)} />
+        <SongResultList songs={drilledSongs} pageSize={20} showLevelValue={false} />
       </div>
     </div>
   )
