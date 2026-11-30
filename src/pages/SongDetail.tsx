@@ -20,7 +20,7 @@ import SongHeader from '@/components/song-detail/SongHeader'
 import ChartInfoCard from '@/components/song-detail/ChartInfoCard'
 import RateDistribution from '@/components/song-detail/RateDistribution'
 import ScoreList from '@/components/song-detail/ScoreList'
-import { loadStats, getChartStats, getLevelAvg, getFitDiffAvg, getOfficialLevelAvg, STDEV_LEVELS, computeSssFitDiff, computeSssFitDiffRaw, type RateMetric } from '@/services/statsService'
+import { loadStats, getChartStats, getLevelAvg, getFitDiffAvg, getOfficialLevelAvg, getStdevLevel, computeSssFitDiff, computeSssFitDiffRaw, type RateMetric } from '@/services/statsService'
 import type { LevelPoint } from '@/utils/levelHistory'
 import { buildTierRows } from '@/utils/tierFit'
 import { loadLevelHistory, getLevelPoints, getLevelHistoryYears } from '@/services/levelHistoryService'
@@ -184,8 +184,8 @@ export default function SongDetail() {
     [chartStats, officialLevelAvg, currentDiff?.levelValue],
   )
 
-  const stdDevLevel = chartStats
-    ? STDEV_LEVELS.find(l => chartStats.stdDev < l.max) ?? STDEV_LEVELS[STDEV_LEVELS.length - 1]
+  const stdDevLevel = chartStats && currentDiff
+    ? getStdevLevel(chartStats.stdDev, currentDiff.levelValue)
     : undefined
 
   // ---- Loading / initial state ----
