@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeSssFitDiff, computeRateRank, SSS_FIT_MIN_LEVEL, SSS_FIT_SLOPE, hasSampleCount } from '../statsService'
+import { computeSssFitDiff, computeRateRank, SSS_FIT_SLOPE, hasSampleCount } from '../statsService'
 import type { ChartStatSummary, FitDiffAvg } from '../statsService'
 
 function makeStat(overrides: Partial<ChartStatSummary> = {}): ChartStatSummary {
@@ -16,9 +16,9 @@ function makeGroup(overrides: Partial<FitDiffAvg> = {}): FitDiffAvg {
 }
 
 describe('computeSssFitDiff', () => {
-  it('定数低于 12 时不推算（SSS 率饱和，无区分度）', () => {
-    expect(computeSssFitDiff(makeStat(), makeGroup(), 11.9)).toBeNull()
-    expect(SSS_FIT_MIN_LEVEL).toBe(12)
+  it('定数低于 12 时照常推算——饱和风险交给可信度列提示', () => {
+    // 11.9 < 12：旧版直接返回 null，现在不再设硬门槛
+    expect(computeSssFitDiff(makeStat(), makeGroup(), 11.9)).toBeCloseTo(11.9, 5)
   })
 
   it('缺数据或样本不足时返回 null', () => {
