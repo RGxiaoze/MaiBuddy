@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState, useDeferredValue, useRef } from 'react'
 import { useSearchParams } from 'react-router'
 import { useSongStore } from '@/store/songStore'
+import { useViewStateStore } from '@/store/viewStateStore'
 import { useBackgroundStore } from '@/store/backgroundStore'
 import { usePlayerStore } from '@/store/playerStore'
 import { useScoreStore } from '@/store/scoreStore'
@@ -33,6 +34,9 @@ import DfImportCard from '@/components/song-list/DfImportCard'
 import LxnsImportCard from '@/components/song-list/LxnsImportCard'
 
 
+/** 检索页的滚动位置暂存键：进详情页再返回时用来还原 */
+const SCROLL_KEY = 'songlist-scroll'
+
 // ---- Main page component ----
 
 export default function SongList() {
@@ -42,6 +46,8 @@ export default function SongList() {
     fetchSongs, setSearchQuery, setAdvancedFilters, getFilteredSongs,
     sortBy, sortOrder, statsEpoch,
   } = useSongStore()
+  const listPage = useViewStateStore((s) => s.songListPage)
+  const setListPage = useViewStateStore((s) => s.setSongListPage)
   const importDivingFishScores = usePlayerStore((s) => s.importDivingFishScores)
   const importScoresViaLxns = usePlayerStore((s) => s.importScoresViaLxns)
 
@@ -420,7 +426,11 @@ export default function SongList() {
       )}
 
       {/* Song list */}
-      <SongResultList songs={filteredSongs} showLevelValue={shouldShowLevelValue(advancedFilters)} />
+      <SongResultList
+        songs={filteredSongs}
+        showLevelValue={shouldShowLevelValue(advancedFilters)}
+        resume={{ page: listPage, onPageChange: setListPage, scrollKey: SCROLL_KEY }}
+      />
 
       {/* ============================================================
           Import modal (inline — migrated from PlayerInfo)

@@ -136,7 +136,13 @@ export function sortSongs(songs: Song[], { sortBy, sortOrder, scoreStats }: Sort
         if (!ra && !rb) return 0
         if (!ra) return 1
         if (!rb) return -1
-        return ra.localeCompare(rb) * mult
+        const byDate = ra.localeCompare(rb)
+        if (byDate !== 0) return byDate * mult
+        // 同日期的曲目：旧框曲（无印～FiNALE）在落雪只有 DX 上线日 2019-12-05，
+        // 靠版本序补回「大版本先后」这一固有顺序，最后用 id 兜成全序。
+        const byVersion = (VERSION_ORDER.get(a.from) ?? 0) - (VERSION_ORDER.get(b.from) ?? 0)
+        if (byVersion !== 0) return byVersion * mult
+        return (a.id - b.id) * mult
       }
       case 'default':
       case 'levelValue':
