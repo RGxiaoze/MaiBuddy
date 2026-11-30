@@ -14,7 +14,6 @@ import SongSortBar from '@/components/shared/SongSortBar'
 import SongResultList from '@/components/shared/SongResultList'
 import Toast, { type ToastType } from '@/components/shared/Toast'
 import { getCoverUrl } from '@/data/constants'
-import { loginToProber, generateImportToken } from '@/services/divingFishApi'
 import { buildAuthorizeUrl, hasOAuthProxy, probeOAuthProxy } from '@/services/dfOAuth'
 import {
   buildAuthorizeUrl as buildLxnsAuthorizeUrl,
@@ -29,102 +28,10 @@ import { buildScoreStats } from '@/utils/songSort'
 import { shouldShowLevelValue } from '@/utils/levelRange'
 import { loadAliasData, getAliasLoadError } from '@/data/aliases'
 import { useAliasVersion } from '@/hooks/useAliasVersion'
+import LoginToGetToken from '@/components/song-list/LoginToGetToken'
+import DfImportCard from '@/components/song-list/DfImportCard'
+import LxnsImportCard from '@/components/song-list/LxnsImportCard'
 
-// ---- Inline: login-to-token form ----
-
-function LoginToGetToken({ onToken, onLoginAndImport }: { onToken: (token: string) => void; onLoginAndImport: (token: string) => Promise<void> }) {
-  const [loginUser, setLoginUser] = useState(() => {
-    try { return localStorage.getItem('maimai-df-remember-user') || '' } catch { return '' }
-  })
-  const [loginPass, setLoginPass] = useState('')
-  const [loginLoading, setLoginLoading] = useState(false)
-  const [loginError, setLoginError] = useState<string | null>(null)
-  const [loginSuccess, setLoginSuccess] = useState(false)
-  const [remember, setRemember] = useState(() => {
-    try { return localStorage.getItem('maimai-df-remember-user') !== null } catch { return false }
-  })
-
-  const handleLogin = useCallback(async () => {
-    if (!loginUser.trim() || !loginPass.trim()) return
-    setLoginLoading(true)
-    setLoginError(null)
-    setLoginSuccess(false)
-    try {
-      await loginToProber(loginUser.trim(), loginPass)
-      const token = await generateImportToken()
-      setLoginSuccess(true)
-      setLoginPass('')
-      if (remember) {
-        try { localStorage.setItem('maimai-df-remember-user', loginUser.trim()) } catch {}
-      } else {
-        try { localStorage.removeItem('maimai-df-remember-user') } catch {}
-      }
-      // Save token + trigger import
-      onToken(token)
-      await onLoginAndImport(token)
-    } catch (err) {
-      setLoginError(err instanceof Error ? err.message : '登录失败')
-    } finally {
-      setLoginLoading(false)
-    }
-  }, [loginUser, loginPass, onToken, onLoginAndImport, remember])
-
-  return (
-    <div className="space-y-3">
-      <div>
-        <label className="block text-xs text-text-secondary mb-1 font-medium">Diving-Fish 用户名</label>
-        <input
-          type="text"
-          value={loginUser}
-          onChange={(e) => setLoginUser(e.target.value)}
-          placeholder="输入 Diving-Fish 用户名"
-          className="w-full px-3 py-2 rounded-md border border-border text-sm
-                     focus:outline-none focus:border-primary bg-surface transition-colors"
-        />
-      </div>
-      <div>
-        <label className="block text-xs text-text-secondary mb-1 font-medium">密码</label>
-        <input
-          type="password"
-          value={loginPass}
-          onChange={(e) => setLoginPass(e.target.value)}
-          placeholder="输入 Diving-Fish 密码"
-          className="w-full px-3 py-2 rounded-md border border-border text-sm
-                     focus:outline-none focus:border-primary bg-surface transition-colors"
-        />
-      </div>
-      <label className="flex items-center gap-2 cursor-pointer text-xs text-text-secondary select-none">
-        <input
-          type="checkbox"
-          checked={remember}
-          onChange={(e) => setRemember(e.target.checked)}
-          className="w-3.5 h-3.5 rounded border-border cursor-pointer accent-primary"
-        />
-        记住账号
-      </label>
-      <button
-        onClick={handleLogin}
-        disabled={loginLoading || !loginUser.trim() || !loginPass.trim()}
-        className="w-full px-4 py-2.5 rounded-md bg-primary text-white text-sm font-semibold
-                   hover:bg-primary-dark active:scale-[0.98] transition-all cursor-pointer
-                   disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
-      >
-        {loginLoading ? (
-          <span className="inline-flex items-center gap-2">
-            <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            登录并导入中...
-          </span>
-        ) : '登录并导入'}
-      </button>
-      {loginError && (
-        <p className="text-xs text-error bg-error/5 rounded-md px-3 py-2">{loginError}</p>
-      )}
-      {loginSuccess && (
-        <p className="text-xs text-success bg-success/5 rounded-md px-3 py-2">✓ Token 已获取，正在导入成绩...</p>
-      )}
-    </div>
-  )
-}
 
 // ---- Main page component ----
 
@@ -365,6 +272,13 @@ export default function SongList() {
     closeImport()
   }, [])
 
+  /** Import-Token 的「记住」：勾选时写入 localStorage，取消时删除（与原内联逻辑等价） */
+  const handleRememberTokenChange = useCallback((next: boolean, currentToken: string) => {
+    setRememberToken(next)
+    if (!next) { try { localStorage.removeItem('maimai-df-import-token') } catch {} }
+    else if (currentToken.trim()) { try { localStorage.setItem('maimai-df-import-token', currentToken.trim()) } catch {} }
+  }, [])
+
   // ---- (Export moved to B50 page toolbar & sidebar user menu) ----
 
   // ---- File import handler ----
@@ -535,129 +449,31 @@ export default function SongList() {
             </p>
 
             {/* OAuth 授权：两种环境都可用，是生产环境的主推方式 */}
-            <div className="bg-primary/5 border border-primary/20 rounded-lg p-3 sm:p-4 mb-3">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-primary text-white">水鱼</span>
-                <p className="text-xs text-text font-medium">通过水鱼账号授权，一步导入</p>
-              </div>
-              <button
-                onClick={handleOAuthLogin}
-                className="w-full py-2 rounded-md text-sm font-semibold bg-primary text-white border-none cursor-pointer hover:bg-primary-dark transition-colors"
-              >
-                授权并导入
-              </button>
-              <p className="text-[11px] text-text-tertiary mt-2 leading-relaxed">
-                在你自己的水鱼账号页面完成登录与授权，本站接触不到你的密码。
-              </p>
-              {hasOAuthProxy() && (
-                <p className="text-xs text-text-tertiary mt-1">
-                  需代理环境：境内未翻墙时授权会失败，请展开下方 Import-Token 导入
-                </p>
-              )}
+            {/* 水鱼：授权 + Import-Token 备用（已拆到 DfImportCard） */}
+            <DfImportCard
+              onOAuthLogin={handleOAuthLogin}
+              hasOAuthProxy={hasOAuthProxy}
+              detailsRef={dfTokenDetailsRef}
+              tokenInputRef={dfTokenInputRef}
+              token={importToken}
+              onTokenChange={saveImportToken}
+              onImport={handleLoginAndImport}
+              importing={importing}
+              rememberToken={rememberToken}
+              onRememberChange={handleRememberTokenChange}
+            />
 
-              {/* 同一张卡内提供备用方式：授权不可用时直接用 Import-Token */}
-              <details ref={dfTokenDetailsRef} open={!import.meta.env.DEV} className="mt-3 pt-3 border-t border-primary/15 text-xs text-text-secondary">
-                <summary className="hover:text-primary transition-colors select-none cursor-pointer">
-                  {import.meta.env.DEV ? '备用：使用 Import-Token 导入' : '无法授权？使用 Import-Token 导入'}
-                </summary>
-                <div className="mt-3 space-y-3">
-                  <p className="text-text-tertiary leading-relaxed">
-                    在 Diving-Fish 网站「编辑个人资料」中生成 Token 后粘贴到下方
-                  </p>
-                  <input
-                    ref={dfTokenInputRef}
-                    type="password"
-                    value={importToken}
-                    onChange={(e) => saveImportToken(e.target.value)}
-                    placeholder="粘贴 Import-Token"
-                    className="w-full px-3 py-2 rounded-md border border-border text-sm font-mono
-                               focus:outline-none focus:border-primary bg-surface transition-colors"
-                  />
-                  <button
-                    onClick={() => handleLoginAndImport(importToken.trim())}
-                    disabled={importing || !importToken.trim()}
-                    className="w-full px-4 py-2.5 rounded-md bg-surface border border-border text-text-secondary text-sm font-medium
-                               hover:border-primary hover:text-primary transition-all cursor-pointer
-                               disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {importing ? '导入中...' : '用 Token 导入'}
-                  </button>
-                  <label className="flex items-center gap-2 cursor-pointer text-xs text-text-secondary select-none">
-                    <input
-                      type="checkbox"
-                      checked={rememberToken}
-                      onChange={(e) => {
-                        setRememberToken(e.target.checked)
-                        if (!e.target.checked) { try { localStorage.removeItem('maimai-df-import-token') } catch {} }
-                        else if (importToken.trim()) { try { localStorage.setItem('maimai-df-import-token', importToken.trim()) } catch {} }
-                      }}
-                      className="w-3.5 h-3.5 rounded border-border cursor-pointer accent-primary"
-                    />
-                    记住 Token
-                  </label>
-                </div>
-              </details>
-            </div>
-
-            {/* 落雪：朋友的主力数据源，与水鱼并列 */}
-            <div className="bg-accent/5 border border-accent/20 rounded-lg p-3 sm:p-4 mb-3">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-accent text-white">落雪</span>
-                <p className="text-xs text-text font-medium">通过落雪咖啡屋账号导入</p>
-              </div>
-
-              {isLxnsConfigured() ? (
-                <button
-                  onClick={handleLxnsOAuthLogin}
-                  className="w-full py-2 rounded-md text-sm font-semibold bg-accent text-white border-none cursor-pointer hover:opacity-90 transition-opacity"
-                >
-                  授权落雪并导入
-                </button>
-              ) : (
-                <p className="text-[11px] text-text-tertiary leading-relaxed">
-                  落雪授权尚未配置应用 ID，请使用下方的个人 API 密钥导入。
-                </p>
-              )}
-
-              <details className="mt-2">
-                <summary className="text-[11px] text-text-tertiary cursor-pointer select-none hover:text-primary transition-colors">
-                  使用个人 API 密钥导入
-                </summary>
-                <div className="mt-2 space-y-2">
-                  <input
-                    type="password"
-                    value={lxnsKey}
-                    onChange={(e) => setLxnsKey(e.target.value)}
-                    placeholder="粘贴落雪个人 API 密钥"
-                    className="w-full px-3 py-2 rounded-md border border-border text-sm font-mono
-                               focus:outline-none focus:border-primary bg-surface transition-colors"
-                  />
-                  <button
-                    onClick={() => handleLxnsKeyImport(lxnsKey.trim())}
-                    disabled={importing || !lxnsKey.trim()}
-                    className="w-full px-4 py-2.5 rounded-md bg-surface border border-border text-text-secondary text-sm font-medium
-                               hover:border-primary hover:text-primary transition-all cursor-pointer
-                               disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {importing ? '导入中...' : '导入'}
-                  </button>
-                  <p className="text-xs text-text-tertiary">密钥只用于本次请求，不会保存在本地。</p>
-                </div>
-              </details>
-
-              {hasLxnsToken() && (
-                <div className="flex items-center justify-between mt-2 pt-2 border-t border-border/50">
-                  <span className="text-[11px] text-text-tertiary">已授权落雪账号</span>
-                  <button
-                    onClick={handleLxnsRevoke}
-                    className="text-[11px] text-error hover:underline cursor-pointer border-none bg-transparent p-0"
-                  >
-                    退出授权
-                  </button>
-                </div>
-              )}
-            </div>
-
+            {/* 落雪：授权 / API 密钥 / 退出（已拆到 LxnsImportCard） */}
+            <LxnsImportCard
+              configured={isLxnsConfigured()}
+              onOAuthLogin={handleLxnsOAuthLogin}
+              keyValue={lxnsKey}
+              onKeyChange={setLxnsKey}
+              onKeyImport={handleLxnsKeyImport}
+              importing={importing}
+              hasToken={hasLxnsToken()}
+              onRevoke={handleLxnsRevoke}
+            />
             {/* 账号密码登录：仅在开发环境可用。
                 它依赖 Vite 代理把 JWT cookie 重写到 localhost；
                 生产环境直连 diving-fish.com 时，跨域 cookie 会被浏览器拦截。 */}
