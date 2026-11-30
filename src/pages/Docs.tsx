@@ -5,6 +5,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import { marked } from 'marked'
 import { BookOpen, ExternalLink, FileText, ChevronDown, ChevronRight } from 'lucide-react'
+import { REPO_URL } from '@/config/links'
 
 // 渲染前先关掉 marked 的原始 HTML 通道。
 // 文档来自本仓库 docs/，但 marked 默认放行 <img onerror> 这类标签，
@@ -77,9 +78,9 @@ export default function Docs() {
           <h1 className="text-xl md:text-2xl font-bold text-text">开发文档</h1>
         </div>
         <a
-          href="#"
+          href={REPO_URL}
           className="flex items-center gap-1.5 text-sm text-primary hover:underline"
-          title="GitHub（暂未开放）"
+          title="在 GitHub 查看项目源码"
           target="_blank"
           rel="noopener noreferrer"
         >
