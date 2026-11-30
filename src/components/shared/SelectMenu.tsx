@@ -51,7 +51,7 @@ export default function SelectMenu({ options, value, onChange, placeholder = 'å…
   }
 
   return (
-    <div className={`relative ${className}`} ref={ref}>
+    <div className={`relative flex items-center ${className}`} ref={ref}>
       {label && <span className="text-xs text-text-tertiary mr-1.5 shrink-0">{label}</span>}
       <button
         type="button"
@@ -69,7 +69,7 @@ export default function SelectMenu({ options, value, onChange, placeholder = 'å…
           {groups.map((g, gi) => (
             <div key={`${g.title ?? 'flat'}-${gi}`}>
               {g.title && (
-                <p className="px-2.5 pt-1.5 pb-0.5 text-[10px] font-medium text-text-tertiary">{g.title}</p>
+                <p className="px-2.5 pt-1.5 pb-0.5 text-xs font-medium text-text-tertiary">{g.title}</p>
               )}
               {g.items.map((opt) => (
                 <button

@@ -79,7 +79,7 @@ describe('computeStats — 基础统计', () => {
     expect(s.apPlusCount).toBe(0)
     expect(s.maxLevelValue).toBe(0)
     expect(s.maxLevelTitle).toBe('')
-    expect(s.rateDist.map(r => r.count)).toEqual([0, 0, 0, 0])
+    expect(s.rateDist.map(r => r.count)).toEqual([0, 0, 0, 0, 0, 0, 0])
   })
 
   it('全部维度应统计全部曲目与全部成绩', () => {
@@ -92,12 +92,28 @@ describe('computeStats — 基础统计', () => {
     expect(s.apPlusCount).toBe(0)         // s1 是 ap 而非 app
     expect(s.maxLevelValue).toBe(14.8)
     expect(s.maxLevelTitle).toBe('Song1')
-    expect(s.rateDist).toEqual([
-      { key: 'sssp', label: 'SSS+', count: 1 },
-      { key: 'sss', label: 'SSS', count: 1 },
-      { key: 'ss', label: 'SS', count: 1 },
-      { key: 's', label: 'S', count: 0 },
-    ])
+    // 累计口径：sssp / ss / sss / aaa 四条成绩
+    expect(s.rateDist.map(r => r.key)).toEqual(['clear', 's', 'sp', 'ss', 'ssp', 'sss', 'sssp'])
+    expect(s.rateDist.map(r => r.count)).toEqual([4, 3, 3, 3, 2, 2, 1])
+    // FC / FS 同为累计口径
+    expect(s.fcDist.map(r => r.count)).toEqual([3, 2, 1, 0])
+    expect(s.fsDist.map(r => r.count)).toEqual([2, 2, 1, 1])
+    // 测试曲面无物量，星数无法计算
+    expect(s.starDist.map(r => r.count)).toEqual([0, 0, 0, 0, 0])
+  })
+
+  it('星数分布按 dxScore 与物量的比例分档', () => {
+    const songs = [makeSong({
+      id: 1,
+      difficulties: {
+        standard: [makeDiff({ levelIndex: 3, notes: { total: 1000, tap: 1000, hold: 0, slide: 0, touch: 0, break: 0 } })],
+        dx: [],
+      },
+    })]
+    // 物量 1000 → 理论满值 3000；2700/3000 = 90% → 2 星
+    const scores = [makeScore({ songId: 1, levelIndex: 3, songType: 'standard', dxScore: 2700 })]
+    const s = computeStats(scores, songs, allFilter)
+    expect(s.starDist.map(r => r.count)).toEqual([0, 0, 0, 1, 0])
   })
 
   it('同曲多难度成绩应全部计入（不按曲目去重）', () => {
