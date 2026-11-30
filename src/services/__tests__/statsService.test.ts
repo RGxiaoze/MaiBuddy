@@ -52,8 +52,10 @@ describe('computeSssFitDiff', () => {
 })
 
 describe('computeRateRank', () => {
+  // 榜单条目需要 songId / levelIndex 才能反查曲目，这里按索引伪造
+  const entries = (rates: number[]) => rates.map((rate, i) => ({ songId: i, levelIndex: 0, rate }))
   // 降序排列的率数组（越高越容易）
-  const rates = [0.9, 0.7, 0.5, 0.3, 0.1]
+  const rates = entries([0.9, 0.7, 0.5, 0.3, 0.1])
 
   it('最高的率排第 1 易', () => {
     expect(computeRateRank(rates, 0.9)).toEqual({ rank: 1, total: 5 })
@@ -69,11 +71,11 @@ describe('computeRateRank', () => {
   })
 
   it('并列时取最高位次', () => {
-    expect(computeRateRank([0.9, 0.9, 0.5], 0.9)).toEqual({ rank: 1, total: 3 })
+    expect(computeRateRank(entries([0.9, 0.9, 0.5]), 0.9)).toEqual({ rank: 1, total: 3 })
   })
 
   it('样本不足 3 个时返回 null（避免「2 首中第 1」的误导）', () => {
-    expect(computeRateRank([0.9, 0.5], 0.9)).toBeNull()
+    expect(computeRateRank(entries([0.9, 0.5]), 0.9)).toBeNull()
     expect(computeRateRank([], 0.9)).toBeNull()
   })
 })

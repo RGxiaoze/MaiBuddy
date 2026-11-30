@@ -157,11 +157,18 @@ export function computeSssFitDiff(
 
 export type RateMetric = 'sss' | 'sssPlus' | 'ap'
 
-/** 该档所有谱面的三率（已按降序排序） */
+/** 榜单条目：只保留定位所需的最小字段，曲名在 UI 层按 songId 查 */
+export interface RankEntry {
+  songId: number
+  levelIndex: number
+  rate: number
+}
+
+/** 该档所有谱面的三率（已按 rate 降序排序） */
 interface LevelRateBucket {
-  sss: number[]
-  sssPlus: number[]
-  ap: number[]
+  sss: RankEntry[]
+  sssPlus: RankEntry[]
+  ap: RankEntry[]
 }
 
 let _officialLevelRates: Map<number, LevelRateBucket> | null = null
@@ -177,14 +184,14 @@ const MIN_RANK_SAMPLES = 3
  * @returns 位次与样本数；样本不足时返回 null
  */
 export function computeRateRank(
-  sortedDesc: number[],
+  sortedDesc: RankEntry[],
   value: number,
 ): { rank: number; total: number } | null {
   if (sortedDesc.length < MIN_RANK_SAMPLES) return null
   // 并列取最高位次：只数「严格高于」自己的数量
   let higher = 0
-  for (const rate of sortedDesc) {
-    if (rate > value) higher++
+  for (const entry of sortedDesc) {
+    if (entry.rate > value) higher++
     else break
   }
   return { rank: higher + 1, total: sortedDesc.length }
@@ -202,6 +209,18 @@ export function getRateRank(
   const bucket = _officialLevelRates.get(Math.round(officialLevelValue * 10) / 10)
   if (!bucket) return null
   return computeRateRank(bucket[metric], value)
+}
+
+/**
+ * 取某个定数档的完整榜单（按该评级达成率降序），用于排名预览弹窗。
+ * 样本不足 MIN_RANK_SAMPLES 时返回 null，与排名的显示条件一致。
+ */
+export function getRateRankList(officialLevelValue: number, metric: RateMetric): RankEntry[] | null {
+  if (!_officialLevelRates) return null
+  const bucket = _officialLevelRates.get(Math.round(officialLevelValue * 10) / 10)
+  if (!bucket) return null
+  const list = bucket[metric]
+  return list.length >= MIN_RANK_SAMPLES ? list : null
 }
 
 // ---- Internal state ----
@@ -565,11 +584,15 @@ function buildOfficialLevelAvgs(
           bucket = { sss: [], sssPlus: [], ap: [] }
           rateBuckets.set(key, bucket)
         }
-        bucket.sss.push((entry.dist[12] || 0) / chartTotal)
-        bucket.sssPlus.push((entry.dist[13] || 0) / chartTotal)
+        bucket.sss.push({ songId: Number(songIdStr), levelIndex, rate: (entry.dist[12] || 0) / chartTotal })
+        bucket.sssPlus.push({ songId: Number(songIdStr), levelIndex, rate: (entry.dist[13] || 0) / chartTotal })
         const fcTotal = (entry.fc_dist || []).reduce((s, v) => s + v, 0)
         if (fcTotal > 0) {
-          bucket.ap.push(((entry.fc_dist[3] || 0) + (entry.fc_dist[4] || 0)) / fcTotal)
+          bucket.ap.push({
+            songId: Number(songIdStr),
+            levelIndex,
+            rate: ((entry.fc_dist[3] || 0) + (entry.fc_dist[4] || 0)) / fcTotal,
+          })
         }
       }
     }
@@ -579,9 +602,9 @@ function buildOfficialLevelAvgs(
   _officialLevelRates = new Map()
   for (const [key, bucket] of rateBuckets) {
     _officialLevelRates.set(key, {
-      sss: [...bucket.sss].sort((a, b) => b - a),
-      sssPlus: [...bucket.sssPlus].sort((a, b) => b - a),
-      ap: [...bucket.ap].sort((a, b) => b - a),
+      sss: [...bucket.sss].sort((a, b) => b.rate - a.rate),
+      sssPlus: [...bucket.sssPlus].sort((a, b) => b.rate - a.rate),
+      ap: [...bucket.ap].sort((a, b) => b.rate - a.rate),
     })
   }
 
