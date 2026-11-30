@@ -9,7 +9,8 @@ import { ENABLE_DIMENSION_ANALYSIS } from './src/config/features'
 export default defineConfig({
   base: '/MaiBuddy/',
   test: {
-    include: ['src/**/*.test.ts'],
+    // .tsx 用例是组件冒烟测试（react-dom/server 的 renderToString），不需要 DOM 环境
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
   },
   plugins: [
     react(),
