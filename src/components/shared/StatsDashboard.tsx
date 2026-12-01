@@ -112,7 +112,8 @@ export default function StatsDashboard() {
     [scores, songs, dimension, value, difficulty],
   )
 
-  const showDifficultyRow = dimension === 'rate' || dimension === 'genre'
+  // 难度二级筛选：达成等级 / 曲包 / 版本 三个维度下都提供
+  const showDifficultyRow = dimension === 'rate' || dimension === 'genre' || dimension === 'version'
 
   // ---- 钻取：本页内筛选，不再跳转到检索页 ----
   const setDrill = useViewStateStore((s) => s.setStatsDrill)
