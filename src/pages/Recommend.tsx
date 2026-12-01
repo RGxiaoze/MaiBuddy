@@ -26,12 +26,15 @@ const PUSH_LIST_LIMIT = 20
 import { getBlockedSongIds, blockSong, clearBlockedSongs } from '@/db/database'
 import { getCoverUrl } from '@/data/constants'
 import { useBackgroundStore } from '@/store/backgroundStore'
+import { useScrollToTop } from '@/hooks/useScrollToTop'
 import PushTab from '@/components/recommend/PushRankSection'
 import ExploreTab, { PurposePicker } from '@/components/recommend/ExploreSection'
 
 type TabKey = 'push' | 'explore'
 
 export default function Recommend() {
+  // 进入本页时从顶部开始：从滚动过的页面切过来会继承 scrollY
+  useScrollToTop()
   const [tab, setTab] = useState<TabKey>('push')
   const { songs } = useSongStore()
   const { scores } = useScoreStore()

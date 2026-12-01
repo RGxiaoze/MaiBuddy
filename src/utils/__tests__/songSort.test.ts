@@ -107,3 +107,37 @@ describe('sortSongs', () => {
     expect(input.map(s => s.id)).toEqual([1, 2, 3])
   })
 })
+
+// 旧框曲（无印～FiNALE）在落雪只有 DX 上线日 2019-12-05，
+// 同一天里靠版本序给出「大版本先后」这一固有顺序。
+describe('sortSongs — 添加日期相同则按版本序兜底', () => {
+  const sameDay = [
+    song(1, [diff(3, 11.0)], { releaseDate: '2019-12-05', from: 'maimai ORANGE' }),
+    song(2, [diff(3, 11.0)], { releaseDate: '2019-12-05', from: 'maimai GreeN PLUS' }),
+    song(3, [diff(3, 11.0)], { releaseDate: '2019-12-05', from: 'maimai ORANGE PLUS' }),
+  ]
+
+  it('升序：GreeN PLUS → ORANGE → ORANGE PLUS', () => {
+    expect(sortSongs(sameDay, { sortBy: 'releaseDate', sortOrder: 'asc' }).map(s => s.id)).toEqual([2, 1, 3])
+  })
+
+  it('降序：版本序整体反转', () => {
+    expect(sortSongs(sameDay, { sortBy: 'releaseDate', sortOrder: 'desc' }).map(s => s.id)).toEqual([3, 1, 2])
+  })
+
+  it('同日期同版本：按 id 给出稳定顺序', () => {
+    const sameVersion = [
+      song(20, [diff(3, 11.0)], { releaseDate: '2019-12-05', from: 'maimai' }),
+      song(10, [diff(3, 11.0)], { releaseDate: '2019-12-05', from: 'maimai' }),
+    ]
+    expect(sortSongs(sameVersion, { sortBy: 'releaseDate', sortOrder: 'asc' }).map(s => s.id)).toEqual([10, 20])
+  })
+
+  it('跨年份不受影响：日期仍有最高优先级', () => {
+    const mixed = [
+      ...sameDay,
+      song(4, [diff(3, 11.0)], { releaseDate: '2020-01-01', from: 'maimai でらっくす' }),
+    ]
+    expect(sortSongs(mixed, { sortBy: 'releaseDate', sortOrder: 'asc' }).map(s => s.id)).toEqual([2, 1, 3, 4])
+  })
+})

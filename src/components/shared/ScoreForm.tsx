@@ -124,10 +124,10 @@ export default function ScoreForm({ song, defaultLevelIndex = 3, onClose, existi
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 animate-fade-in"
       onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
     >
-      <div className="bg-surface rounded-xl shadow-lg p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+      <div className="bg-surface rounded-xl shadow-lg p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto animate-dialog-in">
         <h3 className="text-base font-semibold text-text mb-4">
           {existingScore ? '编辑成绩' : '录入成绩'} — {song.title}
         </h3>

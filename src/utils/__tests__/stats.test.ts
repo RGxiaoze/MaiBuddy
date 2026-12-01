@@ -208,6 +208,19 @@ describe('computeStats — 曲包维度', () => {
   })
 })
 
+describe('computeStats — 版本维度', () => {
+  // 统计页在「版本」维度下也提供难度下拉，这里锁住它依赖的口径：
+  // 难度二级筛选对所有维度通用（collectCharts 里先过维度条件再过 difficulty）
+  it('版本维度应支持难度二级筛选', () => {
+    const all = computeStats(makeScores(), makeSongs(), { dimension: 'version', value: 'all', difficulty: 'all' })
+    expect(all.totalSongs).toBe(3)
+
+    const master = computeStats(makeScores(), makeSongs(), { dimension: 'version', value: 'all', difficulty: 3 })
+    expect(master.totalSongs).toBe(2)   // song1(Master) 与 song2(Master)；song3 只有 Basic
+    expect(master.playedSongs).toBe(2)  // 对应 song1-Master、song2-Master 两条成绩
+  })
+})
+
 describe('标签生成器', () => {
   it('DIFFICULTY_TABS 应含全部与 5 个难度', () => {
     expect(DIFFICULTY_TABS.map(t => t.label)).toEqual(['全部', 'BASIC', 'ADVANCED', 'EXPERT', 'MASTER', 'Re:MASTER'])

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeSssFitDiff, computeRateRank, SSS_FIT_SLOPE, hasSampleCount } from '../statsService'
+import { computeSssFitDiff, computeRateRank, SSS_FIT_SLOPE, hasSampleCount, getStdevLevel, STDEV_LEVELS } from '../statsService'
 import type { ChartStatSummary, FitDiffAvg } from '../statsService'
 
 function makeStat(overrides: Partial<ChartStatSummary> = {}): ChartStatSummary {
@@ -14,6 +14,24 @@ function makeStat(overrides: Partial<ChartStatSummary> = {}): ChartStatSummary {
 function makeGroup(overrides: Partial<FitDiffAvg> = {}): FitDiffAvg {
   return { chartCount: 10, sssRate: 0.1, sssPlusRate: 0.2, cumSssRate: 0.3, apRate: 0.01, ...overrides }
 }
+
+describe('getStdevLevel — σ 按定数档分级', () => {
+  it('同一 σ 在不同定数档得到不同等级', () => {
+    // 2.6：13 级高于该档 P75(2.45) → 较高；14 级低于该档 P75(3.00) → 正常
+    expect(getStdevLevel(2.6, 13)).toBe(STDEV_LEVELS[1])
+    expect(getStdevLevel(2.6, 14)).toBe(STDEV_LEVELS[0])
+  })
+
+  it('超过该档 P95 判为极高', () => {
+    expect(getStdevLevel(3.5, 13)).toBe(STDEV_LEVELS[3])
+    expect(getStdevLevel(4.0, 14)).toBe(STDEV_LEVELS[3])
+  })
+
+  it('低定数档用更宽的阈值', () => {
+    // 8 级档 P75 是 2.65，2.6 仍算正常
+    expect(getStdevLevel(2.6, 8)).toBe(STDEV_LEVELS[0])
+  })
+})
 
 describe('computeSssFitDiff', () => {
   it('定数低于 12 时照常推算——饱和风险交给可信度列提示', () => {

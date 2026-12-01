@@ -51,6 +51,14 @@ const stats = {
   reliable: true,
 } as unknown as ChartStatSummary
 
+const headerProps = {
+  aliases: ['true love song'],
+  allDiffs: [makeDiff()],
+  selectedLevel: 3 as const,
+  onSelectLevel: () => {},
+  pairedSong: null,
+}
+
 describe('SongDetail 拆出的组件', () => {
   it('SongHeader 渲染曲名、BPM、别名与难度按钮', () => {
     const html = renderToString(
@@ -58,11 +66,8 @@ describe('SongDetail 拆出的组件', () => {
         <SongHeader
           song={makeSong()}
           installYear={2025}
-          aliases={['true love song']}
-          allDiffs={[makeDiff()]}
-          selectedLevel={3}
-          onSelectLevel={() => {}}
-          pairedSong={null}
+          earliestInstallYear={2025}
+          {...headerProps}
         />
       </MemoryRouter>,
     )
@@ -70,6 +75,60 @@ describe('SongDetail 拆出的组件', () => {
     expect(html).toContain('BPM')
     expect(html).toContain('别名')
     expect(html).toContain('Master')
+  })
+
+  it('SongHeader 显示条目实装日期', () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <SongHeader
+          song={makeSong({ releaseDate: '2019-12-05' })}
+          installYear={2019}
+          earliestInstallYear={2019}
+          {...headerProps}
+        />
+      </MemoryRouter>,
+    )
+    expect(html).toContain('实装')
+    expect(html).toContain('2019-12-05')
+    expect(html).not.toContain('追加')
+  })
+
+  it('当前难度晚于曲目最早实装年时标注「该难度 XXXX 年追加」', () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <SongHeader
+          song={makeSong({ releaseDate: '2019-12-05' })}
+          installYear={2025}
+          earliestInstallYear={2019}
+          {...headerProps}
+        />
+      </MemoryRouter>,
+    )
+    expect(html).toContain('该难度 2025 年追加')
+  })
+
+  it('实装年缺失时不标注追加（旧框曲查不到年份）', () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <SongHeader
+          song={makeSong({ releaseDate: '2019-12-05' })}
+          installYear={null}
+          earliestInstallYear={null}
+          {...headerProps}
+        />
+      </MemoryRouter>,
+    )
+    expect(html).toContain('2019-12-05')
+    expect(html).not.toContain('追加')
+  })
+
+  it('没有实装日期时整行不渲染', () => {
+    const html = renderToString(
+      <MemoryRouter>
+        <SongHeader song={makeSong()} installYear={2025} earliestInstallYear={2025} {...headerProps} />
+      </MemoryRouter>,
+    )
+    expect(html).not.toContain('实装')
   })
 
   it('ChartInfoCard 渲染谱面信息、拟合定数与物量', () => {

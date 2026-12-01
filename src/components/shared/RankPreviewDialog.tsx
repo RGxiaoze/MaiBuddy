@@ -52,9 +52,9 @@ export default function RankPreviewDialog({ open, onClose, levelValue, metric, c
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 animate-fade-in" onClick={onClose}>
       <div
-        className="w-full sm:max-w-lg max-h-[80vh] flex flex-col rounded-t-xl sm:rounded-xl bg-surface border border-border"
+        className="w-full sm:max-w-lg max-h-[80vh] flex flex-col rounded-t-xl sm:rounded-xl bg-surface border border-border animate-dialog-in"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 shrink-0">

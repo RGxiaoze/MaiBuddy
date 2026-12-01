@@ -4,7 +4,7 @@
 // 检索页与统计页共用。行内包含曲绘、难度徽章、标/DX 配对跳转。
 // ============================================================
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Music } from 'lucide-react'
 import Pagination from './Pagination'
@@ -13,7 +13,7 @@ import { LEVEL_INDEX_MAP, LEVEL_BADGE_CLASS, getCoverUrl } from '@/data/constant
 import { getVersionDisplay } from '@/data/versions'
 import type { LevelIndex, Song } from '@/types'
 
-const DEFAULT_PAGE_SIZE = 50
+const DEFAULT_PAGE_SIZE = 30
 
 interface SongResultListProps {
   songs: Song[]
@@ -26,17 +26,75 @@ interface SongResultListProps {
    * 由调用方按「当前是否在用定数相关筛选」决定。
    */
   showLevelValue?: boolean
+  /**
+   * 提供后启用「离开再回来保持浏览位置」：
+   * 页码由外部持有（组件重新挂载不会归零），滚动位置记在 sessionStorage。
+   * 不提供时行为与以前完全一致 —— 统计页的钻取列表就不需要这个。
+   * `onPageChange` 需传稳定引用（zustand action 天然稳定）。
+   */
+  resume?: {
+    /** 当前页码（0-based） */
+    page: number
+    onPageChange: (page: number) => void
+    /** sessionStorage 键，用于暂存滚动位置 */
+    scrollKey: string
+  }
 }
 
-export default function SongResultList({ songs, pageSize = DEFAULT_PAGE_SIZE, emptyText = '未找到匹配曲目', showLevelValue = false }: SongResultListProps) {
+/** 读取并清除暂存的滚动位置；不可用（隐私模式等）时返回 null */
+function takeScrollY(key: string): number | null {
+  try {
+    const raw = sessionStorage.getItem(key)
+    sessionStorage.removeItem(key)
+    if (raw == null) return null
+    const y = Number(raw)
+    return Number.isFinite(y) ? y : null
+  } catch {
+    return null
+  }
+}
+
+export default function SongResultList({
+  songs,
+  pageSize = DEFAULT_PAGE_SIZE,
+  emptyText = '未找到匹配曲目',
+  showLevelValue = false,
+  resume,
+}: SongResultListProps) {
   const navigate = useNavigate()
   const allSongs = useSongStore((s) => s.songs)
-  const [page, setPage] = useState(0)
+  const [innerPage, setInnerPage] = useState(0)
 
-  // 筛选/排序结果变化后回到第一页
+  // 拆成基本值再使用：resume 对象字面量每次渲染都是新引用，不能作为依赖
+  const resumePage = resume?.page
+  const resumePageChange = resume?.onPageChange
+  const resumeScrollKey = resume?.scrollKey
+  const page = resumePage ?? innerPage
+
+  // 筛选/排序结果变化后回到第一页。
+  // 用「结果数组是否换过」判断，而不是用挂载标记 —— StrictMode 在开发环境
+  // 会把 effect 重放一次，挂载标记那次重放会把刚恢复的页码打回第 1 页。
+  const initialSongsRef = useRef(songs)
   useEffect(() => {
-    setPage(0)
-  }, [songs])
+    if (songs === initialSongsRef.current) return
+    setInnerPage(0)
+    resumePageChange?.(0)
+  }, [songs, resumePageChange])
+
+  // 回到本页时恢复滚动位置。StrictMode 会重放 effect，
+  // 所以只读取一次（读取即清除），后面重放复用 ref 里的值。
+  const restoredScrollRef = useRef<number | null | undefined>(undefined)
+  useEffect(() => {
+    if (!resumeScrollKey) return
+    if (restoredScrollRef.current === undefined) {
+      restoredScrollRef.current = takeScrollY(resumeScrollKey)
+    }
+    const y = restoredScrollRef.current
+    if (y == null || y <= 0) return
+    // 等这一帧把对应页的行渲染出来再滚，否则目标高度还不存在
+    const id = requestAnimationFrame(() => window.scrollTo(0, y))
+    return () => cancelAnimationFrame(id)
+  }, [resumeScrollKey])
 
   const totalPages = Math.max(1, Math.ceil(songs.length / pageSize))
   const pagedSongs = useMemo(
@@ -77,16 +135,38 @@ export default function SongResultList({ songs, pageSize = DEFAULT_PAGE_SIZE, em
   }, [pagedSongs, pairMap])
 
   const handlePageChange = (p: number) => {
-    setPage(p)
+    if (resume) resume.onPageChange(p)
+    else setInnerPage(p)
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  /** 进详情页前记住当前滚动位置，返回时由上面的 effect 恢复 */
+  const openSong = (id: number) => {
+    if (resumeScrollKey) {
+      try {
+        sessionStorage.setItem(resumeScrollKey, String(window.scrollY))
+      } catch {
+        // 隐私模式 / 存储被禁用时放弃记忆，不影响跳转
+      }
+    }
+    navigate(`/songs/${id}`)
   }
 
   return (
     <>
-      <p className="text-xs text-text-secondary mb-3">
-        共 {songs.length} 首曲目
-        {songs.length > pageSize && ` · 第 ${page + 1}/${totalPages} 页`}
-      </p>
+      {/* 列表上方也放一份翻页：一页 30 首时滑到底再翻页太费劲 */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <p className="text-xs text-text-secondary">
+          共 {songs.length} 首曲目
+          {songs.length > pageSize && ` · 第 ${page + 1}/${totalPages} 页`}
+        </p>
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+          className="mt-0"
+        />
+      </div>
 
       {songs.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-16 text-text-secondary">
@@ -99,7 +179,7 @@ export default function SongResultList({ songs, pageSize = DEFAULT_PAGE_SIZE, em
             {rows.map(({ song, levelLabels, hasPair, pair }) => (
               <button
                 key={song.id}
-                onClick={() => navigate(`/songs/${song.id}`)}
+                onClick={() => openSong(song.id)}
                 className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 p-3 rounded-lg bg-surface border border-border/50
                            shadow-sm hover:border-primary hover:shadow-md transition-all text-left cursor-pointer w-full"
               >
@@ -141,14 +221,14 @@ export default function SongResultList({ songs, pageSize = DEFAULT_PAGE_SIZE, em
                         <span
                           className={`px-1 py-0.5 rounded text-xs leading-tight border border-border/50 shrink-0
                             ${hasPair ? 'cursor-pointer hover:border-primary' : 'text-text-tertiary bg-surface-light'}`}
-                          onClick={(e) => { if (hasPair && pair?.standard) { e.stopPropagation(); navigate('/songs/' + pair.standard.id) } }}
+                          onClick={(e) => { if (hasPair && pair?.standard) { e.stopPropagation(); openSong(pair.standard.id) } }}
                         >标</span>
                       )}
                       {song.difficulties.dx.length > 0 && (
                         <span
                           className={`px-1 py-0.5 rounded text-xs leading-tight shrink-0
                             ${hasPair ? 'cursor-pointer hover:bg-primary/20' : 'text-primary bg-primary/10'}`}
-                          onClick={(e) => { if (hasPair && pair?.dx) { e.stopPropagation(); navigate('/songs/' + pair.dx.id) } }}
+                          onClick={(e) => { if (hasPair && pair?.dx) { e.stopPropagation(); openSong(pair.dx.id) } }}
                         >DX</span>
                       )}
                     </div>

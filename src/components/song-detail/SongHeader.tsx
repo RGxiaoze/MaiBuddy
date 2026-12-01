@@ -16,6 +16,8 @@ interface SongHeaderProps {
   song: Song
   /** 实装年；用于版本标签的精确显示，缺失时退回日服版本名 */
   installYear: number | null
+  /** 曲目最早实装年（全部难度里的最小值）；用于判断当前难度是否后来追加 */
+  earliestInstallYear: number | null
   aliases: string[]
   /** 该曲全部可玩难度（标准 + DX） */
   allDiffs: ChartDifficulty[]
@@ -28,6 +30,7 @@ interface SongHeaderProps {
 export default function SongHeader({
   song,
   installYear,
+  earliestInstallYear,
   aliases,
   allDiffs,
   selectedLevel,
@@ -39,6 +42,13 @@ export default function SongHeader({
   // 切换曲目时重置封面淡入：组件不会因 props 变化重新挂载，需要手动清
   useEffect(() => { setCoverLoaded(false) }, [song.id])
   const [showAllAliases, setShowAllAliases] = useState(false)
+
+  // 当前难度是后来追加的：例如 2019 实装的曲目，2025 才补上 Re:MASTER。
+  // 实装年只有「年」精度，同年不标注，避免误报。
+  const addedLaterYear =
+    installYear != null && earliestInstallYear != null && installYear > earliestInstallYear
+      ? installYear
+      : null
 
   return (
     <div className="bg-surface border border-border rounded-lg p-4 sm:p-4 sm:p-5 mb-4">
@@ -68,6 +78,14 @@ export default function SongHeader({
           <div className="flex gap-2 sm:gap-3 mt-0.5 text-xs text-text-secondary flex-wrap">
             <span>BPM: <strong className="text-text">{song.bpm}</strong></span>
             <span>版本: <strong className="text-text">{formatVersionLabel(song.from, song.version, installYear)}</strong></span>
+            {song.releaseDate && (
+              <span>
+                实装: <strong className="text-text">{song.releaseDate}</strong>
+                {addedLaterYear != null && (
+                  <span className="text-text-tertiary">{`（该难度 ${addedLaterYear} 年追加）`}</span>
+                )}
+              </span>
+            )}
             <span className="hidden sm:inline">分类: <strong className="text-text">{song.genre}</strong></span>
           </div>
           {aliases.length > 0 && (

@@ -80,14 +80,36 @@ export interface FitDiffAvg {
   tiers?: TierRates
 }
 
-/** std_dev 分级阈值 — 阈值对齐 Diving-Fish Prober 官方前端；
+/** std_dev 分级文案 — 阈值不再是全局绝对值，改由 getStdevLevel 按定数档查表。
  *  desc 写成直接结论，σ 数值在界面上只作为次要信息展示 */
 export const STDEV_LEVELS = [
-  { max: 3.6, label: '正常', color: '#22c55e', desc: '这个谱面大家的成绩很集中，横向对比可信' },
-  { max: 4.2, label: '较高', color: '#eab308', desc: '成绩略有分散，整体参考价值仍然可靠' },
-  { max: 4.8, label: '高',   color: '#f97316', desc: '成绩分散偏大，可能受个人差或越级影响' },
-  { max: Infinity, label: '极高', color: '#ef4444', desc: '成绩非常分散，数据仅供参考' },
+  { label: '正常', color: '#22c55e', desc: '成绩分布集中，个人差影响很小' },
+  { label: '较高', color: '#eab308', desc: '可能存在一定个人差' },
+  { label: '高',   color: '#f97316', desc: '存在明显的个人差/越级现象' },
+  { label: '极高', color: '#ef4444', desc: '存在严重的个人差/越级现象' },
 ] as const
+
+/**
+ * 按官方定数分段的 σ 阈值。
+ *
+ * 依据 `scripts/analyze-stdev-by-level.mjs` 对全库 2843 个 Expert 以上谱面的分位数统计：
+ * 12~14 档最集中（P50 2.07~2.12），两端反而更高，14 级以上最高（P50 2.55）。
+ * 用一套全局阈值（旧的 3.6/4.2/4.8）会让几乎所有谱面都落进「正常」，失去区分度。
+ */
+const STDEV_THRESHOLDS = [
+  { minLevel: 14, p75: 3.00, p85: 3.28, p95: 3.88 },
+  { minLevel: 12, p75: 2.45, p85: 2.70, p95: 3.05 },
+  { minLevel: 0,  p75: 2.65, p85: 2.88, p95: 3.35 },
+] as const
+
+/** 按定数档判定 σ 等级：低于 P75 为正常，P95 以上为极高 */
+export function getStdevLevel(stdDev: number, levelValue: number) {
+  const t = STDEV_THRESHOLDS.find((x) => levelValue >= x.minLevel) ?? STDEV_THRESHOLDS[STDEV_THRESHOLDS.length - 1]
+  if (stdDev < t.p75) return STDEV_LEVELS[0]
+  if (stdDev < t.p85) return STDEV_LEVELS[1]
+  if (stdDev < t.p95) return STDEV_LEVELS[2]
+  return STDEV_LEVELS[3]
+}
 
 // ---- SSS 口径拟合定数 ----
 

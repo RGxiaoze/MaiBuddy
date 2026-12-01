@@ -9,9 +9,10 @@
 //      + 匹配曲目列表（筛选 + 排序与检索页共用）
 // ============================================================
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useScoreStore } from '@/store/scoreStore'
 import { useSongStore } from '@/store/songStore'
+import { useViewStateStore, type DrillState } from '@/store/viewStateStore'
 import SongSortBar from './SongSortBar'
 import SongResultList from './SongResultList'
 import SelectMenu, { type SelectOption } from './SelectMenu'
@@ -27,6 +28,9 @@ import {
   type StatsDimension, type GroupedStats,
 } from '@/utils/stats'
 import type { LevelIndex, RateType } from '@/types'
+
+/** 统计页列表的滚动位置暂存键：进详情页再返回时用来还原 */
+const STATS_SCROLL_KEY = 'statslist-scroll'
 
 const DIMENSION_TABS: { value: StatsDimension; label: string }[] = [
   { value: 'difficulty', label: '难度' },
@@ -54,19 +58,6 @@ function StatRow({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** 钻取条件（页内筛选，替代原来的跳转 URL 参数） */
-interface DrillState {
-  /** 难度索引 */
-  lv?: LevelIndex
-  /** 官标等级标签（如 "14+"） */
-  level?: string
-  genre?: string
-  /** 国服版本标签（如「舞萌DX 2025」） */
-  version?: string
-  /** 成绩维度条件（rate/fc/fs 的取值） */
-  played?: string
-}
-
 export default function StatsDashboard() {
   const { scores } = useScoreStore()
   const { songs } = useSongStore()
@@ -74,17 +65,21 @@ export default function StatsDashboard() {
   const sortOrder = useSongStore((s) => s.sortOrder)
   const statsEpoch = useSongStore((s) => s.statsEpoch)
 
-  // ---- 筛选状态 ----
-  const [dimension, setDimension] = useState<StatsDimension>('difficulty')
-  const [value, setValue] = useState('all')
-  const [difficulty, setDifficulty] = useState<'all' | LevelIndex>('all')
+  // ---- 筛选状态：放 store 里，进详情页再返回时不被重置 ----
+  const dimension = useViewStateStore((s) => s.stats.dimension)
+  const value = useViewStateStore((s) => s.stats.value)
+  const difficulty = useViewStateStore((s) => s.stats.difficulty)
+  const drill = useViewStateStore((s) => s.stats.drill)
+  const page = useViewStateStore((s) => s.stats.page)
+  const setDimensions = useViewStateStore((s) => s.setStatsDimension)
+  const setValue = useViewStateStore((s) => s.setStatsValue)
+  const setDifficulty = useViewStateStore((s) => s.setStatsDifficulty)
+  const setPage = useViewStateStore((s) => s.setStatsPage)
 
   const handleDimensionChange = (d: StatsDimension) => {
     if (d === dimension) return
-    setDimension(d)
-    setValue('all')
-    setDifficulty('all')
-    setDrill({})
+    // 换维度时取值与钻取一起归零，由 store 保证原子性
+    setDimensions(d)
   }
 
   const valueTabs = useMemo(() => {
@@ -117,10 +112,11 @@ export default function StatsDashboard() {
     [scores, songs, dimension, value, difficulty],
   )
 
-  const showDifficultyRow = dimension === 'rate' || dimension === 'genre'
+  // 难度二级筛选：达成等级 / 曲包 / 版本 三个维度下都提供
+  const showDifficultyRow = dimension === 'rate' || dimension === 'genre' || dimension === 'version'
 
   // ---- 钻取：本页内筛选，不再跳转到检索页 ----
-  const [drill, setDrill] = useState<DrillState>({})
+  const setDrill = useViewStateStore((s) => s.setStatsDrill)
 
   const baseDrill = (): DrillState => {
     const next: DrillState = {}
@@ -291,7 +287,12 @@ export default function StatsDashboard() {
           <SongSortBar compact />
         </div>
 
-        <SongResultList songs={drilledSongs} pageSize={20} showLevelValue={false} />
+        <SongResultList
+          songs={drilledSongs}
+          pageSize={20}
+          showLevelValue={false}
+          resume={{ page, onPageChange: setPage, scrollKey: STATS_SCROLL_KEY }}
+        />
       </div>
     </div>
   )

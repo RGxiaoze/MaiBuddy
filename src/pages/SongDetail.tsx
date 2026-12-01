@@ -20,14 +20,37 @@ import SongHeader from '@/components/song-detail/SongHeader'
 import ChartInfoCard from '@/components/song-detail/ChartInfoCard'
 import RateDistribution from '@/components/song-detail/RateDistribution'
 import ScoreList from '@/components/song-detail/ScoreList'
-import { loadStats, getChartStats, getLevelAvg, getFitDiffAvg, getOfficialLevelAvg, STDEV_LEVELS, computeSssFitDiff, computeSssFitDiffRaw, type RateMetric } from '@/services/statsService'
+import { loadStats, getChartStats, getLevelAvg, getFitDiffAvg, getOfficialLevelAvg, getStdevLevel, computeSssFitDiff, computeSssFitDiffRaw, type RateMetric } from '@/services/statsService'
 import type { LevelPoint } from '@/utils/levelHistory'
 import { buildTierRows } from '@/utils/tierFit'
 import { loadLevelHistory, getLevelPoints, getLevelHistoryYears } from '@/services/levelHistoryService'
+import { getInstallYear } from '@/services/installYearService'
+import { useScrollToTop } from '@/hooks/useScrollToTop'
 
 export default function SongDetail() {
   const { songId } = useParams<{ songId: string }>()
   const navigate = useNavigate()
+
+  /**
+   * 返回上一页而不是新开一页（navigate('/songs') 是 push）。
+   *
+   * 详情页可以从检索页、统计页钻取、推荐页、B50、五维分析等多处进入，
+   * 用 push 会把「从哪来」丢掉，全都被送回检索页，历史栈也会变脏
+   * （返回后按浏览器后退又回到详情页）。
+   * 直接打开详情链接时 history.idx 为 0，没有可回退的上一页，此时兜底到检索页。
+   */
+  const goBack = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx
+    if (typeof idx === 'number' && idx > 0) navigate(-1)
+    else navigate('/songs')
+  }
+
+  /**
+   * 从长列表滚着点进来时，路由本身不会重置滚动位置：详情页若继承了列表的
+   * scrollY，一进来就停在中段甚至底部。按 songId 触发，标 / DX 配对跳转也回到顶部。
+   * 返回列表时的位置还原由 SongResultList 自己负责。
+   */
+  useScrollToTop(songId)
 
   const { songs, loading, error, fetchSongs } = useSongStore()
   const { scores, fetchAllScores, loaded: scoresLoaded, deleteScore: deleteScoreAction } = useScoreStore()
@@ -139,6 +162,21 @@ export default function SongDetail() {
     return getChartStats(song.id, currentDiff.level)
   }, [statsLoaded, song?.id, currentDiff?.level])
 
+  /**
+   * 曲目最早实装年 —— 全部难度里最早的一年。
+   * 与当前难度的实装年对比，就能判断这个难度是不是后来追加的
+   * （如 2019 实装、2025 补 Re:MASTER）。旧框曲没有数据，返回 null 不标注。
+   */
+  const earliestInstallYear = useMemo(() => {
+    if (!statsLoaded || !song) return null
+    const years = allDiffs
+      .map((d) => getInstallYear(song.id, d.levelIndex))
+      .filter((y): y is number => y != null)
+    return years.length > 0 ? Math.min(...years) : null
+    // allDiffs 每次渲染都是新数组，依赖落在曲目 id 与统计加载状态上
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statsLoaded, song?.id])
+
   const levelAvg = useMemo(() => {
     if (!statsLoaded || !currentDiff) return undefined
     return getLevelAvg(currentDiff.level)
@@ -184,8 +222,8 @@ export default function SongDetail() {
     [chartStats, officialLevelAvg, currentDiff?.levelValue],
   )
 
-  const stdDevLevel = chartStats
-    ? STDEV_LEVELS.find(l => chartStats.stdDev < l.max) ?? STDEV_LEVELS[STDEV_LEVELS.length - 1]
+  const stdDevLevel = chartStats && currentDiff
+    ? getStdevLevel(chartStats.stdDev, currentDiff.levelValue)
     : undefined
 
   // ---- Loading / initial state ----
@@ -208,7 +246,7 @@ export default function SongDetail() {
         <div className="flex flex-col items-center gap-3 text-text-secondary">
           <Search size={36} className="mx-auto text-text-tertiary" />
           <span>曲目未找到 (ID: {songId})</span>
-          <button onClick={() => navigate('/songs')} className="text-sm text-primary hover:underline cursor-pointer">
+          <button onClick={goBack} className="text-sm text-primary hover:underline cursor-pointer">
             返回曲目列表
           </button>
         </div>
@@ -254,7 +292,7 @@ export default function SongDetail() {
       />
       {/* Back link */}
       <button
-        onClick={() => navigate('/songs')}
+        onClick={goBack}
         className="text-sm text-text-secondary hover:text-primary mb-4 flex items-center gap-1 cursor-pointer"
       >
         ← 返回曲目列表
@@ -264,6 +302,7 @@ export default function SongDetail() {
       <SongHeader
         song={song}
         installYear={chartStats?.installYear ?? null}
+        earliestInstallYear={earliestInstallYear}
         aliases={aliases}
         allDiffs={allDiffs}
         selectedLevel={selectedLevel}

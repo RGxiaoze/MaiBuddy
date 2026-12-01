@@ -45,14 +45,14 @@ export default function Footer() {
       {/* 赞助通道占位：收款码补齐后替换此处内容 */}
       {showSupport && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-fade-in"
           onClick={() => setShowSupport(false)}
           role="dialog"
           aria-modal="true"
           aria-label="支持开发"
         >
           <div
-            className="bg-surface border border-border rounded-lg shadow-lg max-w-sm w-full p-5"
+            className="bg-surface border border-border rounded-lg shadow-lg max-w-sm w-full p-5 animate-dialog-in"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-sm font-semibold text-text m-0">支持开发</h3>
