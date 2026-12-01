@@ -83,10 +83,10 @@ export interface FitDiffAvg {
 /** std_dev 分级文案 — 阈值不再是全局绝对值，改由 getStdevLevel 按定数档查表。
  *  desc 写成直接结论，σ 数值在界面上只作为次要信息展示 */
 export const STDEV_LEVELS = [
-  { label: '正常', color: '#22c55e', desc: '成绩分布比同档多数谱面更集中，横向对比可信' },
-  { label: '较高', color: '#eab308', desc: '离散度略高于同档平均，整体仍可参考' },
-  { label: '高',   color: '#f97316', desc: '明显比同档分散，可能受个人差或越级影响' },
-  { label: '极高', color: '#ef4444', desc: '离散度远超同档，数据仅供参考' },
+  { label: '正常', color: '#22c55e', desc: '成绩分布集中，个人差影响很小' },
+  { label: '较高', color: '#eab308', desc: '可能存在一定个人差' },
+  { label: '高',   color: '#f97316', desc: '存在明显的个人差/越级现象' },
+  { label: '极高', color: '#ef4444', desc: '存在严重的个人差/越级现象' },
 ] as const
 
 /**
