@@ -4,15 +4,14 @@
 // 区间规则（用户 2026-12-01 定）：中心 c 的档位取 (c−0.05, c+0.05]，包后不包前，
 // 避免正好落在边界上的谱面被重复计入。
 //
-// 每档三个条件（用户 2026-12-02 定，取代此前的份额距离方案）：
+// 每档五个指标全部要求接近档内中位数（用户 2026-12-02 定）：
+//   tap+break / hold / slide+touch 三项份额，总物量，星星(slide)+touch 数量
 //   1. 硬性排除 maimai / maimai PLUS / maimai GreeN 三个大版本（--exclude-versions）
-//   2. 总物量尽量接近档内中位数
-//   3. 星星(slide)+touch 数量尽量接近档内中位数
-// 排序依据只有这两个物量指标的档内标准化欧氏距离；
-// 三项份额只作参考列输出，不参与筛选（份额均衡→五维均衡的假设已验证不成立）。
+//   2. 五个指标各自的 |z| 均不超过 --z-max（默认 1.5），任一超限即不进候选
+//   3. 候选按五项 z 的欧氏距离排序，距离小者在前
 // 注：按版本整体排除（≥でらっくす）不可行 —— 后期新曲只有 DX，会把 SD 谱全部杀掉。
 //
-// 用法: node scripts/list-anchor-bins.mjs [--from 11.0] [--to 14.9] [--top 3] [--min-n 10] [--exclude-versions 100,110,200] [--out 路径.csv]
+// 用法: node scripts/list-anchor-bins.mjs [--from 11.0] [--to 14.9] [--top 3] [--min-n 10] [--z-max 1.5] [--exclude-versions 100,110,200] [--out 路径.csv]
 // 输出: 控制台汇总表 + 项目资料/锚点候选-批量.csv（逐档逐条）
 // ============================================================
 
@@ -31,7 +30,9 @@ const argOf = (n, d) => {
 const FROM = argOf('--from', 11.0)
 const TO = argOf('--to', 14.9)
 const TOP = argOf('--top', 3)
-const MIN_N = argOf('--min-n', 10)
+const MIN_N = argOf('--min-n', 8)
+/** 五项指标的硬阈值：任一指标的 |z| 超过它就进不了候选 */
+const Z_MAX = argOf('--z-max', 2.0)
 /** 硬性排除的版本号（逗号分隔），默认 maimai / maimai PLUS / maimai GreeN 三个大版本 */
 const iEx = argv.indexOf('--exclude-versions')
 const EXCLUDE_VERSIONS = new Set(
@@ -116,58 +117,57 @@ for (const m of (Array.isArray(musicRaw) ? musicRaw : musicRaw.songs)) {
   }
 }
 
-const KEYS = ['tapShare', 'holdShare', 'slideShare']
-const LABEL = { tapShare: 'tap+brk', holdShare: 'hold', slideShare: 'sl+tch' }
+const KEYS = ['tapShare', 'holdShare', 'slideShare', 'total', 'slideTouch']
 const outRows = []
 const summary = []
 
 for (let c = Math.round(FROM * 10); c <= Math.round(TO * 10); c++) {
   const center = c / 10
   // (center−0.05, center+0.05]
-  const bin = all.filter((r) => !EXCLUDE_VERSIONS.has(r.version)
+  const binAll = all.filter((r) => !EXCLUDE_VERSIONS.has(r.version)
     && r.corrected > center - 0.05 - 1e-9 && r.corrected <= center + 0.05 + 1e-9)
-  if (bin.length === 0) { summary.push({ center, n: 0 }); continue }
+  if (binAll.length === 0) { summary.push({ center, n: 0 }); continue }
 
-  // 两个物量指标各自取档内中位数，按档内标准差归一后合成距离；份额不参与
-  const volVals = bin.map((r) => r.total)
-  const stVals = bin.map((r) => r.slideTouch)
-  const volBase = median(volVals)
-  const volSd = std(volVals) || 1e-9
-  const stBase = median(stVals)
-  const stSd = std(stVals) || 1e-9
-  const volZ = (r) => (r.total - volBase) / volSd
-  const stZ = (r) => (r.slideTouch - stBase) / stSd
-  const dist = (r) => Math.sqrt(volZ(r) ** 2 + stZ(r) ** 2)
+  // 五项指标的档内中位数与标准差，均用整档计算
+  const statsOf = Object.fromEntries(KEYS.map((k) => {
+    const v = binAll.map((r) => r[k])
+    return [k, { med: median(v), sd: std(v) || 1e-9 }]
+  }))
+  const zOf = (r, k) => (r[k] - statsOf[k].med) / statsOf[k].sd
+  const bin = binAll.filter((r) => KEYS.every((k) => Math.abs(zOf(r, k)) <= Z_MAX))
+  const dropped = binAll.length - bin.length
+  if (bin.length === 0) { summary.push({ center, n: 0, dropped }); continue }
+
+  const dist = (r) => Math.sqrt(KEYS.reduce((s, k) => s + zOf(r, k) ** 2, 0))
   const ranked = [...bin].sort((a, b) => dist(a) - dist(b))
 
   summary.push({
-    center, n: bin.length,
+    center, n: bin.length, dropped,
     sd: bin.filter((r) => r.type === 'SD').length,
-    volBase, stBase,
-    med: Object.fromEntries(KEYS.map((k) => [k, median(bin.map((r) => r[k]))])),
+    med: Object.fromEntries(KEYS.map((k) => [k, statsOf[k].med])),
     top: ranked.slice(0, TOP),
   })
 
   if (bin.length >= MIN_N) {
     ranked.forEach((r, idx) => {
-      outRows.push({ center, rank: idx + 1, dist: dist(r), volZ: volZ(r), stZ: stZ(r), ...r })
+      outRows.push({ center, rank: idx + 1, dist: dist(r), volZ: zOf(r, 'total'), stZ: zOf(r, 'slideTouch'), ...r })
     })
   }
 }
 
 // ---- 汇总表 ----
 console.log(`按修正后拟合定数分组，区间 (c−0.05, c+0.05]，范围 ${FROM.toFixed(1)}–${TO.toFixed(1)}\n`)
-console.log('  档位    n  SD/DX  前3旧框  物量/星星基准  中位 tap+brk / hold / sl+tch    前 ' + TOP + ' 名')
+console.log('  档位    n  剔  SD/DX  前3旧框  物量/星星基准  中位 tap+brk / hold / sl+tch    前 ' + TOP + ' 名')
 for (const s of summary) {
   if (s.n < MIN_N) {
-    console.log(`  ${s.center.toFixed(1)}  ${String(s.n).padStart(3)}  ${s.n ? '（样本不足，跳过）' : '（空档）'}`)
+    console.log(`  ${s.center.toFixed(1)}  ${String(s.n).padStart(3)}  ${String(s.dropped ?? 0).padStart(2)}  ${s.n ? '（样本不足，跳过）' : '（空档）'}`)
     continue
   }
   const medStr = `${(s.med.tapShare * 100).toFixed(0)}% / ${(s.med.holdShare * 100).toFixed(0)}% / ${(s.med.slideShare * 100).toFixed(0)}%`
-  const volStr = `${Math.round(s.volBase)}/${Math.round(s.stBase)}`.padStart(9)
+  const volStr = `${Math.round(s.med.total)}/${Math.round(s.med.slideTouch)}`.padStart(9)
   const oldStr = `${s.top.filter((r) => r.version < 800).length}/${s.top.length}`.padStart(6)
   const topStr = s.top.map((r) => `${r.title.slice(0, 14)}(${r.corrected.toFixed(2)})`).join('　')
-  console.log(`  ${s.center.toFixed(1)}  ${String(s.n).padStart(3)}  ${String(s.sd).padStart(2)}/${String(s.n - s.sd).padEnd(2)}  ${oldStr}  ${volStr}   ${medStr.padEnd(30, '　')} ${topStr}`)
+  console.log(`  ${s.center.toFixed(1)}  ${String(s.n).padStart(3)}  ${String(s.dropped).padStart(2)}  ${String(s.sd).padStart(2)}/${String(s.n - s.sd).padEnd(2)}  ${oldStr}  ${volStr}   ${medStr.padEnd(30, '　')} ${topStr}`)
 }
 
 // ---- CSV ----
@@ -175,7 +175,7 @@ const esc = (v) => {
   const s = String(v ?? '')
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
-const header = ['档位', '档内名次', '物量距离', '谱面ID', '难度索引', '曲名', '曲师', '类型', '难度', '官标', '修正后拟合', '水鱼原始', '年度校正', 'tap+break%', 'hold%', 'slide+touch%', 'touch数', '总物量', '物量z', '星星+touch数', '星星touchz', 'BPM', '版本', '年份']
+const header = ['档位', '档内名次', '五项距离', '谱面ID', '难度索引', '曲名', '曲师', '类型', '难度', '官标', '修正后拟合', '水鱼原始', '年度校正', 'tap+break%', 'hold%', 'slide+touch%', 'touch数', '总物量', '物量z', '星星+touch数', '星星touchz', 'BPM', '版本', '年份']
 const lines = [header.join(',')]
 for (const r of outRows) {
   lines.push([
