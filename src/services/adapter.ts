@@ -83,6 +83,38 @@ export function toInternalSong(m: DfMusic, imageUrl: string): Song {
   }
 }
 
+/**
+ * 批量转换曲目，逐首容错。
+ *
+ * 水鱼 music_data 是第三方接口，任意一首曲子的字段畸形（charts 为 null、
+ * level / ds 缺失、basic_info 缺字段）都会让 toInternalSong 抛错。若在
+ * map 里直接展开，一次异常就会中断整批转换，表现为「整个曲库加载失败」。
+ * 这里逐首 try/catch：坏曲跳过并记录 id，其余曲目照常加载。
+ *
+ * @returns songs 成功转换的曲目；failedIds 被跳过的曲目 id（供调用方记录）
+ */
+export function toInternalSongs(
+  musics: DfMusic[],
+  getImageUrl: (musicId: string) => string,
+): { songs: Song[]; failedIds: string[] } {
+  const songs: Song[] = []
+  const failedIds: string[] = []
+  for (const m of musics) {
+    if (!m || typeof m !== 'object') {
+      failedIds.push('?')
+      console.warn('[adapter] 跳过无效曲目条目', m)
+      continue
+    }
+    try {
+      songs.push(toInternalSong(m, getImageUrl(m.id)))
+    } catch (err) {
+      failedIds.push(String(m.id ?? '?'))
+      console.warn(`[adapter] 曲目解析失败已跳过 id=${m.id}：${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+  return { songs, failedIds }
+}
+
 /** Convert Diving-Fish ChartInfo → normalized DfScore */
 export function toInternalDfScore(c: DfChartInfo): DfScore {
   return {
