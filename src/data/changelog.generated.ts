@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "165d563",
+        "type": "feat",
+        "message": "补充谱师 あまくちジンジャー 的别名、合作名义与外号",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "a101940",
         "type": "feat",
         "message": "定数跳级谱面降权并标注，避免拟合虚高曲抢占推荐",

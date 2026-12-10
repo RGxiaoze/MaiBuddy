@@ -68,6 +68,9 @@ export const COMBINED_DESIGNERS: Record<string, string[]> = {
   // あまくちジンジャー 的合作署名（翠楼屋 是サファ太的马甲，组合表统一用常用名）
   '翠楼屋 vs あまくちジンジャー': ['サファ太', 'あまくちジンジャー'],
   'Jack vs あまくちジンジャー': ['Jack', 'あまくちジンジャー'],
+  // チャン@DP皆伝 的合作署名（シチミヘルツ 归一为 7.3Hz，组合表统一用常用名）
+  'チャン@DP皆伝 vs シチミヘルツ': ['チャン@DP皆伝', '7.3Hz'],
+  'チャン@DP皆伝 vs Jack': ['チャン@DP皆伝', 'Jack'],
 }
 
 /** 归一化为常用名；未收录的原样返回（组合艺名也原样返回，不参与单人偏好统计） */
@@ -98,6 +101,7 @@ export const DESIGNER_NICKNAMES: Record<string, string> = {
   '哈皮': 'はっぴー',
   'happy': 'はっぴー',
   '甜口姜': 'あまくちジンジャー',
+  'dp皆传': 'チャン@DP皆伝',
   '杰克': 'Jack',
   '泸溪河': 'Luxizhel',
   'maistar': 'mai-Star',
