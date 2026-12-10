@@ -15,11 +15,13 @@ describe('normalizeDesignerName', () => {
     expect(normalizeDesignerName('Safata.GHz')).toBe('サファ太')
     expect(normalizeDesignerName('safaTAmago')).toBe('サファ太')
     expect(normalizeDesignerName('翠楼屋')).toBe('サファ太')
+    expect(normalizeDesignerName('翡翠マナ')).toBe('サファ太')
   })
 
   it('7.3 系列归并为 シチミヘルツ', () => {
     expect(normalizeDesignerName('7.3Hz')).toBe('シチミヘルツ')
     expect(normalizeDesignerName('7.3GHz')).toBe('シチミヘルツ')
+    expect(normalizeDesignerName('シチミッピー')).toBe('シチミヘルツ')
   })
 
   it('The ALiEN 归并为 隅田川星人', () => {
@@ -60,6 +62,7 @@ describe('formatDesignerName', () => {
   it('组合艺名展开成员', () => {
     expect(formatDesignerName('Safata.Hz')).toBe('Safata.Hz（サファ太 + シチミヘルツ）')
     expect(formatDesignerName('超七味星人')).toBe('超七味星人（サファ太 + 隅田川星人）')
-    expect(formatDesignerName('合作だよ')).toBe('合作だよ（ぴちネコ + Moon Strix）')
+    expect(formatDesignerName('隅田川華火大会')).toBe('隅田川華火大会（隅田川星人 + 華火職人）')
+    expect(formatDesignerName('7.3連発華火')).toBe('7.3連発華火（シチミヘルツ + 華火職人）')
   })
 })

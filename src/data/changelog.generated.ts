@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "1793a94",
+        "type": "feat",
+        "message": "谱师别名表扩充与组合艺名展开",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "1c477a9",
         "type": "feat",
         "message": "搜索字段限定——谱师条件与难度筛选绑定同一谱面",
