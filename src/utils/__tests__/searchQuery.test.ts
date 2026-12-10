@@ -1,0 +1,55 @@
+import { describe, it, expect } from 'vitest'
+import { getMatchedLevels } from '../searchQuery'
+import type { Song, LevelIndex } from '@/types'
+
+function diff(levelIndex: LevelIndex, noteDesigner: string) {
+  return {
+    type: 'standard' as const,
+    levelIndex,
+    level: '13',
+    levelValue: 13.0,
+    noteDesigner,
+    notes: null,
+  }
+}
+
+function song(id: number, diffs: ReturnType<typeof diff>[]): Song {
+  return {
+    id, title: `S${id}`, artist: 'a', bpm: 150, from: 'maimai', genre: '舞萌',
+    imageUrl: '', isNew: false,
+    difficulties: { standard: diffs, dx: [] },
+  } as unknown as Song
+}
+
+describe('getMatchedLevels — 命中难度', () => {
+  it('未勾选谱师字段时返回空（其余字段是曲目级，没有命中难度概念）', () => {
+    const s = song(1, [diff(2, 'jack'), diff(3, 'jack')])
+    expect(getMatchedLevels(s, 'jack', ['title'])).toEqual([])
+    expect(getMatchedLevels(s, 'jack', [])).toEqual([])
+  })
+
+  it('勾选谱师、无难度筛选时返回所有匹配难度', () => {
+    const s = song(1, [diff(2, 'jack'), diff(3, 'other'), diff(4, 'jack')])
+    expect(getMatchedLevels(s, 'jack', ['designer'])).toEqual([2, 4])
+  })
+
+  it('叠加难度筛选后只返回该难度', () => {
+    const s = song(1, [diff(2, 'jack'), diff(3, 'jack')])
+    expect(getMatchedLevels(s, 'jack', ['designer'], [3])).toEqual([3])
+  })
+
+  it('谱师占位符（"-" / "未知" / 空）不参与匹配', () => {
+    const s = song(1, [diff(2, '-'), diff(3, '未知'), diff(4, '')])
+    expect(getMatchedLevels(s, 'jack', ['designer'])).toEqual([])
+  })
+
+  it('多个 token 需要同一谱面同时满足', () => {
+    const s = song(1, [diff(2, 'jack'), diff(3, 'jack vs Luxizhel')])
+    expect(getMatchedLevels(s, 'jack Luxizhel', ['designer'])).toEqual([3])
+  })
+
+  it('大小写不敏感', () => {
+    const s = song(1, [diff(3, 'Jack')])
+    expect(getMatchedLevels(s, 'jack', ['designer'])).toEqual([3])
+  })
+})

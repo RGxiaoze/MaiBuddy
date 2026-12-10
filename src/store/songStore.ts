@@ -53,6 +53,12 @@ function computeVersionFingerprint(songs: Song[]): number {
 export type SortBy = 'default' | 'bpm' | 'version' | 'levelValue' | 'title' | 'achievements' | 'dxScoreRate' | 'releaseDate'
 export type SortOrder = 'asc' | 'desc'
 
+/**
+ * 搜索字段限定。空数组 = 模糊搜索（曲名/曲师/谱师/别名任一命中）。
+ * 勾选 designer 时，谱师条件与难度/定数筛选绑定到同一个谱面。
+ */
+export type SearchField = 'title' | 'artist' | 'designer' | 'alias'
+
 /** 拟合定数的浮点容差：用户填的边界是 0.1 精度，拟合值是计算出来的带尾数 */
 const FIT_EPS = 1e-9
 
@@ -98,6 +104,8 @@ interface SongState {
   loading: boolean
   error: string | null
   searchQuery: string
+  /** 搜索字段限定；空数组 = 模糊搜索 */
+  searchFields: SearchField[]
   advancedFilters: AdvancedFilters
   sortBy: SortBy
   sortOrder: SortOrder
@@ -111,6 +119,8 @@ interface SongState {
 interface SongActions {
   fetchSongs: () => Promise<void>
   setSearchQuery: (query: string) => void
+  /** 切换一个搜索字段的选中状态 */
+  toggleSearchField: (field: SearchField) => void
   setAdvancedFilters: (filters: Partial<AdvancedFilters>) => void
   resetFilters: () => void
   /** 全服统计加载完成后调用，触发按拟合定数的筛选重算 */
@@ -129,6 +139,7 @@ export const useSongStore = create<SongState & SongActions>((set, get) => ({
   loading: false,
   error: null,
   searchQuery: '',
+  searchFields: [] as SearchField[],
   advancedFilters: { ...defaultFilters },
   sortBy: 'releaseDate' as SortBy,
   sortOrder: 'desc' as SortOrder,
@@ -192,13 +203,20 @@ export const useSongStore = create<SongState & SongActions>((set, get) => ({
 
   setSearchQuery: (query) => set({ searchQuery: query }),
 
+  toggleSearchField: (field) =>
+    set((state) => ({
+      searchFields: state.searchFields.includes(field)
+        ? state.searchFields.filter((f) => f !== field)
+        : [...state.searchFields, field],
+    })),
+
   setAdvancedFilters: (filters) =>
     set((state) => ({
       advancedFilters: { ...state.advancedFilters, ...filters },
     })),
 
   resetFilters: () =>
-    set({ searchQuery: '', advancedFilters: { ...defaultFilters } }),
+    set({ searchQuery: '', searchFields: [], advancedFilters: { ...defaultFilters } }),
 
   bumpStatsEpoch: () => set((state) => ({ statsEpoch: state.statsEpoch + 1 })),
 
@@ -208,7 +226,7 @@ export const useSongStore = create<SongState & SongActions>((set, get) => ({
 
   // Derived: filter songs client-side (multi-keyword AND search)
   getFilteredSongs: (searchOverride, scoreStats) => {
-    const { songs, searchQuery, advancedFilters, sortBy, sortOrder } = get()
+    const { songs, searchQuery, searchFields, advancedFilters, sortBy, sortOrder } = get()
     const rawQuery = (searchOverride ?? searchQuery).trim()
     const aliasIndex = getAliasIndex()
 
@@ -221,28 +239,52 @@ export const useSongStore = create<SongState & SongActions>((set, get) => ({
       ? tokens.map(t => searchAliases(t, aliasIndex))
       : []
 
+    // 3. 字段限定：空数组 = 模糊（全部字段都参与）
+    const fieldsActive = searchFields.length > 0
+    const useTitle = !fieldsActive || searchFields.includes('title')
+    const useArtist = !fieldsActive || searchFields.includes('artist')
+    const useAlias = !fieldsActive || searchFields.includes('alias')
+    const useDesigner = !fieldsActive || searchFields.includes('designer')
+
+    /**
+     * 某个 token 是否在该曲目上取得「曲目级」命中。
+     * 勾选 designer 时谱师不计入这里 —— 它要绑定到具体的谱面。
+     * 模糊模式（全部字段）下谱师按任意难度计入，保持旧行为。
+     */
+    const matchSongLevel = (song: Song, token: string, aliasMatched: boolean): boolean => {
+      const t = token.toLowerCase()
+      if (useTitle && song.title.toLowerCase().includes(t)) return true
+      if (useArtist && song.artist.toLowerCase().includes(t)) return true
+      if (useAlias && aliasMatched) return true
+      if (!fieldsActive) {
+        for (const d of [...song.difficulties.standard, ...song.difficulties.dx]) {
+          if (d.noteDesigner && d.noteDesigner !== '未知' && d.noteDesigner !== '-' &&
+              d.noteDesigner.toLowerCase().includes(t)) return true
+        }
+      }
+      return false
+    }
+
+    const hasDesignerOnAnyDiff = (song: Song, token: string): boolean => {
+      const t = token.toLowerCase()
+      return [...song.difficulties.standard, ...song.difficulties.dx].some(
+        (d) => !!d.noteDesigner && d.noteDesigner !== '未知' && d.noteDesigner !== '-' &&
+          d.noteDesigner.toLowerCase().includes(t),
+      )
+    }
+
     const result = songs.filter((song) => {
       // ===== 多关键词 AND 搜索 =====
+      // 只在谱师命中、曲目级未命中的 token，记下来绑定到同一谱面
+      const designerOnlyTokens: string[] = []
       if (hasTokens) {
-        const allTokensMatch = tokens.every((token, i) => {
-          const t = token.toLowerCase()
-
-          // a. 曲名
-          if (song.title.toLowerCase().includes(t)) return true
-          // b. 曲师
-          if (song.artist.toLowerCase().includes(t)) return true
-          // c. 谱师（遍历所有难度，排除无谱师的占位值；
-          //    历史曲库缓存里未经过 normalizeDesigner 的 '-' 也要排除）
-          for (const d of [...song.difficulties.standard, ...song.difficulties.dx]) {
-            if (d.noteDesigner && d.noteDesigner !== '未知' && d.noteDesigner !== '-' &&
-                d.noteDesigner.toLowerCase().includes(t)) return true
-          }
-          // d. 别名
-          if (aliasIds[i]?.has(song.id)) return true
-
-          return false
-        })
-        if (!allTokensMatch) return false
+        for (let i = 0; i < tokens.length; i++) {
+          const aliasMatched = aliasIds[i]?.has(song.id) ?? false
+          if (matchSongLevel(song, tokens[i], aliasMatched)) continue
+          if (!useDesigner) return false
+          if (!hasDesignerOnAnyDiff(song, tokens[i])) return false
+          designerOnlyTokens.push(tokens[i])
+        }
       }
 
       // ===== 高级筛选（AND 叠加） =====
@@ -312,6 +354,15 @@ export const useSongStore = create<SongState & SongActions>((set, get) => ({
             return v !== null && v <= fitMax + FIT_EPS
           })
         }
+      }
+
+      // 谱师条件与难度/定数条件落进同一个谓词数组，天然要求「同一谱面全部满足」
+      for (const token of designerOnlyTokens) {
+        const t = token.toLowerCase()
+        chartPredicates.push(
+          (d) => !!d.noteDesigner && d.noteDesigner !== '未知' && d.noteDesigner !== '-' &&
+            d.noteDesigner.toLowerCase().includes(t),
+        )
       }
 
       if (chartPredicates.length > 0) {

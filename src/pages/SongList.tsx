@@ -10,9 +10,11 @@ import { useBackgroundStore } from '@/store/backgroundStore'
 import { usePlayerStore } from '@/store/playerStore'
 import { useScoreStore } from '@/store/scoreStore'
 import SearchBar from '@/components/shared/SearchBar'
+import SearchFieldSelector from '@/components/shared/SearchFieldSelector'
 import SongFilterPanel from '@/components/shared/SongFilterPanel'
 import SongSortBar from '@/components/shared/SongSortBar'
 import SongResultList from '@/components/shared/SongResultList'
+import { getMatchedLevels } from '@/utils/searchQuery'
 import Toast, { type ToastType } from '@/components/shared/Toast'
 import { getCoverUrl } from '@/data/constants'
 import { buildAuthorizeUrl, hasOAuthProxy, probeOAuthProxy } from '@/services/dfOAuth'
@@ -42,7 +44,7 @@ const SCROLL_KEY = 'songlist-scroll'
 export default function SongList() {
   const {
     songs, loading, error,
-    searchQuery, advancedFilters,
+    searchQuery, searchFields, advancedFilters,
     fetchSongs, setSearchQuery, setAdvancedFilters, getFilteredSongs,
     sortBy, sortOrder, statsEpoch,
   } = useSongStore()
@@ -180,8 +182,19 @@ export default function SongList() {
         (drillLevel == null || sc.levelIndex === drillLevel)
       ))
     },
-    [songs, deferredSearchQuery, advancedFilters, sortBy, sortOrder, getFilteredSongs, playedFilter, scores, scoreStats, statsEpoch, aliasVersion]
+    [songs, deferredSearchQuery, searchFields, advancedFilters, sortBy, sortOrder, getFilteredSongs, playedFilter, scores, scoreStats, statsEpoch, aliasVersion]
   )
+
+  // 勾选「谱师」并叠加难度筛选时，标出每首歌里命中的难度（与过滤逻辑同源）
+  const highlightLevels = useMemo(() => {
+    if (!searchFields.includes('designer')) return undefined
+    const map = new Map<number, Set<number>>()
+    for (const song of filteredSongs) {
+      const levels = getMatchedLevels(song, deferredSearchQuery, searchFields, advancedFilters.difficultyLevels)
+      if (levels.length > 0) map.set(song.id, new Set(levels))
+    }
+    return map.size > 0 ? map : undefined
+  }, [filteredSongs, deferredSearchQuery, searchFields, advancedFilters.difficultyLevels])
 
   // 注册本页背景：列表第一首的封面
   const setBgCover = useBackgroundStore((s) => s.setCover)
@@ -381,6 +394,7 @@ export default function SongList() {
               onChange={setSearchQuery}
               placeholder="多关键词用空格分隔 — 搜索曲名、作者、谱师或别名..."
             />
+            <SearchFieldSelector />
           </div>
           {/* Sort controls */}
           <SongSortBar />
@@ -400,6 +414,7 @@ export default function SongList() {
             onChange={setSearchQuery}
             placeholder="搜索曲名、作者、谱师、别名..."
           />
+          <SearchFieldSelector />
           <div className="flex gap-1.5 flex-wrap">
             <SongSortBar compact />
             <button
@@ -429,6 +444,7 @@ export default function SongList() {
       <SongResultList
         songs={filteredSongs}
         showLevelValue={shouldShowLevelValue(advancedFilters)}
+        highlightLevels={highlightLevels}
         resume={{ page: listPage, onPageChange: setListPage, scrollKey: SCROLL_KEY }}
       />
 
