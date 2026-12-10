@@ -1,10 +1,62 @@
-# 多人协作与 Git 工作流规范（强制生效）
+# 贡献指南
 
-本项目接下来可能有其他专业开发者介入。作为 AI 助手，在未来的开发中必须严格遵守以下规则：
+MaiBuddy 是舞萌 DX 玩家的信息检索与查分工具。技术栈：React + TypeScript + Vite + TailwindCSS v4 + Zustand + Dexie + ECharts。
 
-1. **禁止直接操作 main 分支**：任何新功能、Bug 修复，必须在本地新建 `feat/xxx` 或 `fix/xxx` 分支进行开发。
-2. **拦截直接提交**：当我说"提交"时，你的默认动作应该是把改动提交到当前特性分支，并生成一份标准格式的 PR（Pull Request）描述，而不是直接合并到 main。
-3. **拥抱 Issue 机制**：如果外部开发者（通过 GitHub Issue）提出了修改建议，请帮我分析该 Issue 的合理性，并给出在当前分支修复的具体方案。
-4. **代码审查（Code Review）意识**：在合并前，主动提醒我："是否需要将这段改动生成 Diff 供外部大佬 Review？"
-5. **保持代码兼容**：外部大佬可能会提 PR 或用不同的思路重构，你在修改代码时，尽量保持模块解耦，不要写死全局状态，方便他人接手。
-6. **标准提交信息**：使用 Conventional Commits 规范（如 `feat: xxx`, `fix: xxx`, `refactor: xxx`），方便追踪。
+## 本地开发
+
+```bash
+npm install
+npm run dev          # 开发服务器
+npm run build        # 生产构建（含 tsc 类型检查）
+npm test             # 全量测试
+```
+
+## 提交前必须通过
+
+| 检查 | 命令 |
+|---|---|
+| 类型检查 | `npx tsc -p tsconfig.app.json --noEmit` |
+| 测试 | `npm test` |
+| 构建 | `npm run build` |
+
+> ⚠️ 类型检查**必须**指定 `tsconfig.app.json`。根目录的 `tsconfig.json` 是 `"files": []` 的空壳，`npx tsc --noEmit` 不会检查任何代码。
+
+## 代码规范
+
+- **测试**：算法、工具函数、数据处理改动必须有对应测试（vitest）。UI/样式/配置改动可豁免。
+- **最小变更**：只改与当前任务相关的代码，不顺手重构无关部分。
+- **不新增依赖**：优先用现有工具实现；确需引入时先讨论。
+
+## 分支命名
+
+| 前缀 | 用途 |
+|---|---|
+| `feat/` | 新功能 |
+| `fix/` | Bug 修复 |
+| `refactor/` | 重构（不改行为） |
+| `docs/` | 文档 |
+
+## 提交信息
+
+格式：`<type>: <description>`，type 限 `feat` / `fix` / `docs` / `refactor`。
+
+示例：
+
+```
+fix: 曲库逐首容错，单首数据畸形不再导致整库加载失败
+feat: 锚点筛选改为五指标硬约束
+```
+
+## Pull Request
+
+- 标题简短（70 字符内），细节写在描述里
+- 描述中说明：改了什么、为什么改、怎么验证
+- 必须通过上述三项检查
+
+## Issue
+
+使用 [Issue 模板](.github/ISSUE_TEMPLATE/) 提交，提供复现步骤、设备信息和截图会让问题定位快很多。
+
+## 数据与隐私
+
+所有成绩数据只存在用户浏览器的 IndexedDB 中，不会上传到任何服务器。提交代码时不要引入任何上传用户成绩的逻辑，也不要提交包含他人成绩的文件（`.gitignore` 已覆盖 `*maimai-scores*` 和 `cike.csv`）。
