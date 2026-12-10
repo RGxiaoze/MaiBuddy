@@ -27,6 +27,11 @@ interface SongResultListProps {
    */
   showLevelValue?: boolean
   /**
+   * 命中难度高亮：songId → 命中的难度索引集合。
+   * 仅当勾选「谱师」字段并与难度筛选联动时有值。
+   */
+  highlightLevels?: Map<number, Set<number>>
+  /**
    * 提供后启用「离开再回来保持浏览位置」：
    * 页码由外部持有（组件重新挂载不会归零），滚动位置记在 sessionStorage。
    * 不提供时行为与以前完全一致 —— 统计页的钻取列表就不需要这个。
@@ -59,6 +64,7 @@ export default function SongResultList({
   pageSize = DEFAULT_PAGE_SIZE,
   emptyText = '未找到匹配曲目',
   showLevelValue = false,
+  highlightLevels,
   resume,
 }: SongResultListProps) {
   const navigate = useNavigate()
@@ -141,7 +147,7 @@ export default function SongResultList({
   }
 
   /** 进详情页前记住当前滚动位置，返回时由上面的 effect 恢复 */
-  const openSong = (id: number) => {
+  const openSong = (id: number, diff?: number) => {
     if (resumeScrollKey) {
       try {
         sessionStorage.setItem(resumeScrollKey, String(window.scrollY))
@@ -149,7 +155,7 @@ export default function SongResultList({
         // 隐私模式 / 存储被禁用时放弃记忆，不影响跳转
       }
     }
-    navigate(`/songs/${id}`)
+    navigate(`/songs/${id}${diff != null ? `?diff=${diff}` : ''}`)
   }
 
   return (
@@ -204,19 +210,24 @@ export default function SongResultList({
                   <div className="sm:hidden flex-1 min-w-0">
                     <div className="font-medium text-sm text-text truncate">{song.title}</div>
                     <div className="flex flex-wrap gap-1 mt-1">
-                      {levelLabels.map(({ idx, label, levelValue, badgeBg, badgeFg }) => (
-                        <span key={idx} className="inline-flex items-center gap-0.5">
-                          <span
-                            className={`${LEVEL_BADGE_CLASS} py-0.5 rounded text-xs font-medium leading-tight`}
-                            style={{ backgroundColor: badgeBg, color: badgeFg }}
-                          >
-                            {label}
+                      {levelLabels.map(({ idx, label, levelValue, badgeBg, badgeFg }) => {
+                        const hit = highlightLevels?.get(song.id)?.has(idx) ?? false
+                        return (
+                          <span key={idx} className="inline-flex items-center gap-0.5">
+                            <span
+                              onClick={(e) => { e.stopPropagation(); openSong(song.id, idx) }}
+                              title={`查看 ${label} 难度详情`}
+                              className={`${LEVEL_BADGE_CLASS} py-0.5 rounded text-xs font-medium leading-tight cursor-pointer hover:brightness-110 ${hit ? 'ring-2 ring-accent ring-offset-1' : ''}`}
+                              style={{ backgroundColor: badgeBg, color: badgeFg }}
+                            >
+                              {label}
+                            </span>
+                            {showLevelValue && levelValue > 0 && (
+                              <span className="text-xs text-text-tertiary tabular-nums">{levelValue.toFixed(1)}</span>
+                            )}
                           </span>
-                          {showLevelValue && levelValue > 0 && (
-                            <span className="text-xs text-text-tertiary tabular-nums">{levelValue.toFixed(1)}</span>
-                          )}
-                        </span>
-                      ))}
+                        )
+                      })}
                       {song.difficulties.standard.length > 0 && (
                         <span
                           className={`px-1 py-0.5 rounded text-xs leading-tight border border-border/50 shrink-0
@@ -266,19 +277,24 @@ export default function SongResultList({
 
                 <div className="hidden sm:flex items-center gap-2 shrink-0 flex-wrap justify-end">
                   <div className="flex gap-1">
-                    {levelLabels.map(({ idx, label, levelValue, badgeBg, badgeFg }) => (
-                      <span key={idx} className="inline-flex items-center gap-0.5">
-                        <span
-                          className={`${LEVEL_BADGE_CLASS} py-0.5 rounded text-[11px] font-medium leading-tight`}
-                          style={{ backgroundColor: badgeBg, color: badgeFg }}
-                        >
-                          {label}
+                    {levelLabels.map(({ idx, label, levelValue, badgeBg, badgeFg }) => {
+                      const hit = highlightLevels?.get(song.id)?.has(idx) ?? false
+                      return (
+                        <span key={idx} className="inline-flex items-center gap-0.5">
+                          <span
+                            onClick={(e) => { e.stopPropagation(); openSong(song.id, idx) }}
+                            title={`查看 ${label} 难度详情`}
+                            className={`${LEVEL_BADGE_CLASS} py-0.5 rounded text-[11px] font-medium leading-tight cursor-pointer hover:brightness-110 ${hit ? 'ring-2 ring-accent ring-offset-1' : ''}`}
+                            style={{ backgroundColor: badgeBg, color: badgeFg }}
+                          >
+                            {label}
+                          </span>
+                          {showLevelValue && levelValue > 0 && (
+                            <span className="text-xs text-text-tertiary tabular-nums">{levelValue.toFixed(1)}</span>
+                          )}
                         </span>
-                        {showLevelValue && levelValue > 0 && (
-                          <span className="text-xs text-text-tertiary tabular-nums">{levelValue.toFixed(1)}</span>
-                        )}
-                      </span>
-                    ))}
+                      )
+                    })}
                   </div>
                   <span className="text-xs text-text-secondary tabular-nums w-14 text-right">{song.bpm}</span>
                   <span className="text-xs text-text-tertiary w-16 text-right">{song.from}</span>

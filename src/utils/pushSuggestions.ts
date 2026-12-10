@@ -7,23 +7,22 @@ import type { ScoreRecord } from '@/db/database'
 import type { Song } from '@/types'
 import type { ChartStatSummary } from '@/services/statsService'
 import { type B50Result } from './b50'
-import { computeRating } from './rating'
+import { computeRating, minAchievementForRating, nextRankTargets } from './rating'
 import { classifyDifficulty, achievableTargetFor, typicalAchievement, TYPICAL_STRETCH, TYPICAL_STRETCH_B15, type LevelSample } from './difficultyTier'
 import { isChartExcluded } from '@/data/excluded-charts'
+import { isLevelJumpChart } from '@/data/level-jump-charts'
 import { predictLevelToAch } from './regression'
 import {
   MAX_ACHIEVEMENTS, UTAGE_ID_THRESHOLD, B35_FALLBACK_LEVEL, B35_MODE_MIN_COUNT,
   SKIP_LOW_LEVEL, SKIP_LOW_ACH,
-  SSSP_SORT_WEIGHT, SUGGESTION_SORT_TOLERANCE,
+  SUGGESTION_SORT_TOLERANCE,
   B15_SIZE, MAX_B15_SUGGESTIONS, MAX_B35_SUGGESTIONS,
   RECOMMEND_CAP_ABOVE_MODE, RECOMMEND_CAP_SIMPLE_ABOVE_MODE, SIMPLE_FIT_DIFF_GAP, SIMPLE_TARGET_FLOOR,
   EARLY_VERSION_MAX, PREDICT_MIN_ACH,
+  FILL_MIN_ACH, FILL_LEVEL_ABOVE_POOL, FILL_LEVEL_ABOVE_MODE, FILL_TARGET_TOLERANCE,
 } from '@/config/algorithms'
 
 // ---- Types ----
-
-/** Three target achievement levels */
-export const TARGET_LEVELS = [99, 100, 100.5] as const
 
 /** A single target's gain info */
 export interface PushGain {
@@ -55,6 +54,18 @@ export interface PushSuggestion {
    * 备选，由调用方在列表末尾单独展示，不与核心推荐混排。
    */
   tier?: 1 | 2 | 3
+  /**
+   * 填充段条目：核心推荐填不满名额时，按「挤进池子的成本」补位。
+   * UI 单独分组（「更多困难/低收益谱面」），不与核心推荐混排。
+   */
+  fill?: true
+  /** 填充段：挤进池子所需的最低达成率（t*，可能低于 97% 的目标下限） */
+  fillThreshold?: number
+  /**
+   * 定数「跳级」谱面：2022 年后的调整让它跨过档位，旧成绩按低一档产生，
+   * 拟合定数容易虚高。只出现在填充段末尾，卡片上会标注。
+   */
+  levelJump?: true
   sssPlusRate: number
   /** 全服 AP 率（来自 chart_stats.fc_dist），用于 AP 推分排序 */
   apRate: number
@@ -146,8 +157,10 @@ function compareSuggestion(a: PushSuggestion, b: PushSuggestion): number {
   }
   if (aHasAP !== bHasAP) return aHasAP ? 1 : -1
 
-  const aScore = a.gains[2].ratingGain * (1 + a.sssPlusRate * SSSP_SORT_WEIGHT)
-  const bScore = b.gains[2].ratingGain * (1 + b.sssPlusRate * SSSP_SORT_WEIGHT)
+  // 排序按「下一档收益」：S+ 玩家该看到「打到 SS 能拿多少」，
+  // 而不是被 SSS+ 的虚高收益带着去追一个打不到的目标。
+  const aScore = a.gains[0].ratingGain
+  const bScore = b.gains[0].ratingGain
   if (Math.abs(bScore - aScore) < SUGGESTION_SORT_TOLERANCE) {
     // 同收益时：样本偏斜（隐藏区域等）的谱靠后，再按定数降序
     const aUnreliable = a.reliable === false ? 1 : 0
@@ -419,6 +432,82 @@ export function computePushSuggestions(
     B35_STRETCH_LOWER = Math.max(0, mode - 0.5)
   }
 
+  // 5b. 填充段：定数上限与候选收集
+  const round1 = (v: number) => Math.round(v * 10) / 10
+  const b15MaxLv = currentB50.best15.reduce((m, e) => Math.max(m, e.levelValue), 0)
+  const b35MaxLv = currentB50.best35.reduce((m, e) => Math.max(m, e.levelValue), 0)
+  const fillCapB15 = round1(Math.max(b15MaxLv + FILL_LEVEL_ABOVE_POOL, mode + FILL_LEVEL_ABOVE_MODE))
+  const fillCapB35 = round1(Math.max(b35MaxLv + FILL_LEVEL_ABOVE_POOL, mode + FILL_LEVEL_ABOVE_MODE))
+
+  /** 填充段候选：核心区间外，但 SSS+ 时能挤进池子的谱 */
+  const fillCandidates: PushSuggestion[] = []
+
+  /**
+   * 尝试把一首核心区间外的谱面做成填充候选。
+   *
+   * 四道闸门：定数上限 → SSS+ 仍进不了池（t\* 不存在）→ 目标超出个人可达 → 真实成绩已达标。
+   * 通过后目标取 `max(t*, 97%)`，收益按**池地板**计 —— 这些谱没有可信的个人成绩，
+   * 拿地板当基准才回答得了「打这首能不能挤进 B15/B35」。
+   */
+  const tryFill = (
+    song: Song,
+    diff: { levelIndex: number; level: string; levelValue: number },
+    lv: number,
+    key: string,
+    isNew: boolean,
+    isEarlyChart: boolean,
+  ): PushSuggestion | null => {
+    if (isChartExcluded(song.id, diff.levelIndex)) return null
+    const pool = isNew ? 'b15' as const : 'b35' as const
+    const floorRating = pool === 'b15' ? floor15 : floor35
+    const cap = pool === 'b15' ? fillCapB15 : fillCapB35
+    if (lv > cap) return null
+
+    const need = floorRating + 1
+    // 97% 都挤不进池子的直接跳过（廉价剪枝，避免为全库候选反解门槛）
+    if (computeRating(lv, FILL_MIN_ACH) < need) return null
+    const tStar = minAchievementForRating(lv, need)
+    if (tStar === null) return null
+    const target = Math.min(MAX_ACHIEVEMENTS, Math.max(tStar, FILL_MIN_ACH))
+
+    const stats = getStats?.(song.id, diff.level)
+    // 「实际定数」：有拟合用拟合，与核心路径同口径
+    const effectiveLevel = stats?.fitDiff && stats.fitDiff > 0 ? stats.fitDiff : lv
+    // 个人在该定数能打到的目标；门槛明显超出它就不推（新手不该被推 15 级打八十几）
+    const achievable = achievableTargetFor(effectiveLevel, mode, allSamples, b50Samples, key, TYPICAL_STRETCH)
+    if (target > achievable + FILL_TARGET_TOLERANCE) return null
+
+    const preciseAch = preciseScores.get(key)
+    const targetRating = computeRating(lv, target)
+    // 真实成绩已达成目标 → 不再推荐（估计成绩不可靠，不参与这条判断）
+    if (preciseAch !== undefined && computeRating(lv, preciseAch) >= targetRating) return null
+
+    const gain = targetRating - floorRating
+    if (gain <= 0) return null
+
+    const currentAch = preciseAch ?? predictAch(lv, key)
+    const gainObj: PushGain = { targetAch: target, targetRating, ratingGain: gain }
+    return {
+      songId: song.id,
+      songTitle: song.title,
+      levelIndex: diff.levelIndex,
+      level: diff.level,
+      levelValue: lv,
+      currentAchievements: currentAch,
+      currentRating: computeRating(lv, currentAch),
+      pool,
+      difficulty: classifyDifficulty({ levelValue: lv, achievements: currentAch } as ScoreRecord, stats, target),
+      fitDelta: stats?.fitDiff && stats.fitDiff > 0 ? Math.round((stats.fitDiff - lv) * 10) / 10 : undefined,
+      sssPlusRate: stats?.sssPlusRate ?? 0,
+      apRate: stats?.apRate ?? 0,
+      gains: [gainObj, gainObj, gainObj],
+      precision: preciseAch !== undefined ? 'precise' : 'estimated',
+      reliable: stats?.reliable !== false && !isEarlyChart,
+      fill: true,
+      fillThreshold: tStar,
+    }
+  }
+
   // 6. Scan song DB for candidates
   const suggestions: PushSuggestion[] = []
   const seenChart = new Set<string>()
@@ -447,13 +536,29 @@ export function computePushSuggestions(
       // 调用方在核心推荐不够时会用 1.6、2.0 再各算一轮补足。
       const stretch = (isNew ? TYPICAL_STRETCH_B15 : TYPICAL_STRETCH) * stretchScale
 
+      // 「跳级」谱面不参与核心推荐：定数跨档后旧成绩让拟合定数虚高，
+      // 只放到填充段（并在段内排到末尾）。
+      if (!inB50.has(key) && isLevelJumpChart(song.id, diff.levelIndex)) {
+        const fill = tryFill(song, diff, lv, key, isNew, isEarlyChart)
+        if (fill) {
+          fill.levelJump = true
+          fillCandidates.push(fill)
+        }
+        continue
+      }
+
       // Filter: in stretch zone OR already in B50
       // 破顶候选（B1+0.2 ~ B1+0.4）先放行，稍后按拟合定数判定是否「特简单」
       if (inB50.has(key)) {
       } else {
         const minZ = isNew ? B15_STRETCH_LOWER : B35_STRETCH_LOWER
         const maxZ = isNew ? STRETCH_UPPER_B15 : STRETCH_UPPER_B35
-        if (lv < minZ || lv > (capSimple ?? maxZ)) continue
+        if (lv < minZ || lv > (capSimple ?? maxZ)) {
+          // 核心区间外：按填充段口径再试一次（池子填不满时用得上）
+          const fill = tryFill(song, diff, lv, key, isNew, isEarlyChart)
+          if (fill) fillCandidates.push(fill)
+          continue
+        }
       }
 
       // Determine precision + current achievements
@@ -519,7 +624,7 @@ export function computePushSuggestions(
           stats?.apRate ?? 0,
           precision,
           floorRating,
-          TARGET_LEVELS,
+          nextRankTargets(currentAch),
           targetCeiling,
         )
         cand.reliable = stats?.reliable !== false && !isEarlyChart
@@ -543,7 +648,7 @@ export function computePushSuggestions(
         // 不再把目标向下截断——否则「100.24% 打到 100.0 目标」会被判为无提升空间。
         const capFor = (targetAch: number) =>
           currentAch >= realistic ? targetAch : Math.min(realistic, targetAch)
-        const lifts: PushGain[] = TARGET_LEVELS.map((targetAch) => {
+        const lifts: PushGain[] = nextRankTargets(currentAch).map((targetAch) => {
           const cappedTarget = capFor(targetAch)
           const targetRating = computeRating(lv, Math.min(cappedTarget, MAX_ACHIEVEMENTS))
           const ratingGain = Math.max(0, targetRating - currentRating)
@@ -599,6 +704,39 @@ export function computePushSuggestions(
   const b15Pool = applyLevelQuota(suggestions.filter((s) => s.pool === 'b15'), MAX_B15_SUGGESTIONS, mode)
   suggestions.length = 0
   suggestions.push(...b35Pool, ...b15Pool)
+
+  // 7b. 填充段：名额没填满时补位。
+  // 排序 = 收益从低到高（「正好 +1 分挤进池子」的最先），再按拟合定数、官标升序；
+  // 样本不可信（隐藏区域 / 早期曲）一律排到填充段末尾。
+  const fillCompare = (a: PushSuggestion, b: PushSuggestion): number => {
+    const aUnreliable = a.reliable === false ? 1 : 0
+    const bUnreliable = b.reliable === false ? 1 : 0
+    if (aUnreliable !== bUnreliable) return aUnreliable - bUnreliable
+    // 跳级谱的拟合定数本身可疑，排在同档其它谱之后
+    const aJump = a.levelJump ? 1 : 0
+    const bJump = b.levelJump ? 1 : 0
+    if (aJump !== bJump) return aJump - bJump
+
+    const ag = a.gains[0].ratingGain
+    const bg = b.gains[0].ratingGain
+    if (ag !== bg) return ag - bg
+
+    const ae = Math.round((a.levelValue + (a.fitDelta ?? 0)) * 10) / 10
+    const be = Math.round((b.levelValue + (b.fitDelta ?? 0)) * 10) / 10
+    if (ae !== be) return ae - be
+
+    return a.levelValue - b.levelValue
+  }
+  const b15Need = MAX_B15_SUGGESTIONS - b15Pool.length
+  const b35Need = MAX_B35_SUGGESTIONS - b35Pool.length
+  if (b15Need > 0 || b35Need > 0) {
+    const fillB15 = fillCandidates.filter((s) => s.pool === 'b15').sort(fillCompare)
+    const fillB35 = fillCandidates.filter((s) => s.pool === 'b35').sort(fillCompare)
+    suggestions.push(
+      ...fillB35.slice(0, Math.max(0, b35Need)),
+      ...fillB15.slice(0, Math.max(0, b15Need)),
+    )
+  }
 
   // 8. Precision note
   const hasEstimated = suggestions.some(s => s.precision === 'estimated')

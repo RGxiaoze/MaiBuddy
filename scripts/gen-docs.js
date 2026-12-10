@@ -32,6 +32,11 @@ const HIDDEN_DOCS = new Set([
   '谱面分析-数据格式约定.md',
   '谱面分析-特征定义.md',
   '谱面分析-验证方法.md',
+  '谱面分析-锚点选取方法.md',
+  '五维分析-awmc相关性验证.md',
+  '五维分析-锚点标定检测.md',
+  '06-开发计划.md',
+  '07-项目架构与已知问题.md',
 ])
 
 const allFiles = readdirSync(DOCS_DIR)

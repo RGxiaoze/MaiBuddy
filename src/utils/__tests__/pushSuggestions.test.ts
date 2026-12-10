@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { computePushSuggestions, applyLevelQuota, type PushSuggestion } from '../pushSuggestions'
 import { computeRating } from '../rating'
 import type { B50Entry, B50Result } from '../b50'
+import { LEVEL_JUMP_CHARTS, isLevelJumpChart } from '@/data/level-jump-charts'
 import type { Song } from '@/types'
 import type { ScoreRecord } from '@/db/database'
 
@@ -70,6 +71,13 @@ function makeB50(levelValue: number): B50Result {
   const best35 = Array.from({ length: 35 }, (_, i) => entry(1000 + i, levelValue, 100.0))
   const total = best35.reduce((s, e) => s + e.dxRating, 0)
   return { best35, best15: [], best35Total: total, best15Total: 0, totalRating: total }
+}
+
+/** 手工拼一个 B50Result（best15 需按 dxRating 降序，最后一位是地板） */
+function b50Of(best35: B50Entry[], best15: B50Entry[]): B50Result {
+  const t35 = best35.reduce((s, e) => s + e.dxRating, 0)
+  const t15 = best15.reduce((s, e) => s + e.dxRating, 0)
+  return { best35, best15, best35Total: t35, best15Total: t15, totalRating: t35 + t15 }
 }
 
 /** 造一条只关心定数与收益的推荐，供配额测试用 */
@@ -267,8 +275,9 @@ describe('收益计算：目标不高于当前成绩时不得计分', () => {
     expect(suggestions.some((s) => s.songId === 5000)).toBe(false)
   })
 
-  it('目标档低于当前成绩时该档不计分，但更高档仍正常计分', () => {
-    // 候选 13.2 当前 100.0%：SS(99%) 与 SSS(100%) 两档都无提升，SSS+ 仍有
+  it('已越过的档位不计分：当前 100.0% 时动态三档只剩 SSS+', () => {
+    // 候选 13.2 当前 100.0%：SS(98%) / SS+(99%) / SSS(100%) 都已被越过，
+    // 「下一档」直接从 SSS+(100.5%) 起算，不会退回已完成的档位要收益
     const b50 = makeB50(13.0)
     const songs = new Map([[5001, song(5001, 13.2)]])
     const scores = [score(5001, 13.2, 100.0)]
@@ -277,9 +286,9 @@ describe('收益计算：目标不高于当前成绩时不得计分', () => {
     const hit = suggestions.find((s) => s.songId === 5001)
 
     expect(hit).toBeDefined()
-    expect(hit!.gains[0].ratingGain).toBe(0)
-    expect(hit!.gains[1].ratingGain).toBe(0)
-    expect(hit!.gains[2].ratingGain).toBeGreaterThan(0)
+    expect(hit!.gains[0].targetAch).toBe(100.5)
+    expect(hit!.gains[1].targetAch).toBe(100.5)
+    expect(hit!.gains[0].ratingGain).toBeGreaterThan(0)
   })
 
   it('当前成绩低于地板时，仍按地板为基准计算收益', () => {
@@ -293,5 +302,79 @@ describe('收益计算：目标不高于当前成绩时不得计分', () => {
 
     expect(hit).toBeDefined()
     expect(hit!.gains[2].ratingGain).toBeGreaterThan(0)
+  })
+})
+
+// ---- 填充段：池子不满时补位 ----
+
+describe('填充段', () => {
+  /** 造 isNew 谱面（B15 池） */
+  function newSong(id: number, lv: number): Song {
+    return { ...song(id, lv), isNew: true } as Song
+  }
+
+  it('B15 只剩高定数时，按收益从低到高补 14.6 → 15.0，目标不低于 97%', () => {
+    const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 13.0, 100.0))
+    const best15 = [
+      entry(100, 14.9, 100.0), entry(101, 14.8, 100.0), entry(102, 14.7, 98.0),
+      entry(103, 14.2, 96.0), entry(104, 14.0, 95.0),
+    ]
+    const songs = new Map<number, Song>()
+    const scores: ScoreRecord[] = []
+    // 高定数样本：让「15.0 的可达目标」有数据支撑（否则会退回回归/分段目标）
+    for (let i = 0; i < 6; i++) {
+      const id = 700 + i
+      songs.set(id, newSong(id, 14.8))
+      scores.push(score(id, 14.8, 99.0))
+    }
+    songs.set(500, newSong(500, 14.6))
+    songs.set(501, newSong(501, 15.0))
+
+    const res = computePushSuggestions(b50Of(best35, best15), songs, { allScores: scores })
+    const fill = res.suggestions.filter((s) => s.fill)
+    const i46 = fill.findIndex((s) => s.levelValue === 14.6)
+    const i15 = fill.findIndex((s) => s.levelValue === 15.0)
+
+    expect(i46).toBeGreaterThanOrEqual(0)
+    expect(i15).toBeGreaterThan(i46)
+    expect(fill.every((s) => s.gains[0].targetAch >= 97)).toBe(true)
+    // 已在 B50 池内的谱面不进填充段
+    expect(fill.some((s) => s.songId >= 100 && s.songId <= 104)).toBe(false)
+  })
+
+  it('池子窄的新手：超过 max(池内最高+0.3, 众数+0.9) 的谱不补', () => {
+    const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 12.4, 100.0))
+    const best15 = [entry(100, 12.4, 100.0), entry(101, 12.4, 98.0)]
+    const songs = new Map<number, Song>()
+    songs.set(501, newSong(501, 15.0))
+
+    const res = computePushSuggestions(b50Of(best35, best15), songs)
+    expect(res.suggestions.filter((s) => s.fill)).toHaveLength(0)
+  })
+})
+
+// ---- 跳级谱面降权 ----
+
+describe('跳级谱面降权', () => {
+  it('本该进核心区间的跳级谱，只出现在填充段并标记 levelJump', () => {
+    const jumpKey = [...LEVEL_JUMP_CHARTS].find((k) => k.endsWith('-3'))
+    expect(jumpKey).toBeDefined()
+    const jumpId = Number(jumpKey!.split('-')[0])
+    expect(isLevelJumpChart(jumpId, 3)).toBe(true)
+
+    // B35 众数 13.0、地板 13.0@97%：13.5 落在核心区间边缘（≤ 众数+0.5），
+    // 按普通逻辑会被当成核心候选
+    const best35 = [
+      ...Array.from({ length: 34 }, (_, i) => entry(2000 + i, 13.0, 100.0)),
+      entry(2100, 13.0, 97.0),
+    ]
+    const songs = new Map([[jumpId, song(jumpId, 13.5)]])
+
+    const { suggestions } = computePushSuggestions(b50Of(best35, []), songs)
+    const hit = suggestions.find((s) => s.songId === jumpId)
+
+    expect(hit).toBeDefined()
+    expect(hit!.fill).toBe(true)
+    expect(hit!.levelJump).toBe(true)
   })
 })

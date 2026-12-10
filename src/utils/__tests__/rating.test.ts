@@ -3,7 +3,7 @@
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
-import { computeRating, AP_RATING_BONUS_ENABLED } from '@/utils/rating'
+import { computeRating, minAchievementForRating, nextRankTargets, AP_RATING_BONUS_ENABLED } from '@/utils/rating'
 import { computeB50, computeTheoreticalMaxRating, computeTheoreticalMaxBoth } from '@/utils/b50'
 import { applyLevelQuota, computePushSuggestions, computeRecommendCaps, isSimpleChart } from '@/utils/pushSuggestions'
 import type { PushSuggestion } from '@/utils/pushSuggestions'
@@ -331,7 +331,7 @@ describe('computePushSuggestions', () => {
     expect(computePushSuggestions(b50, map, { allScores: scores }).suggestions.find(s => s.songId === 100001)).toBeUndefined()
   })
 
-  it('sorts suggestions by gains[2].ratingGain descending', () => {
+  it('同一档内按「下一档收益」降序排列', () => {
     const { songs, scores } = fillPool(1, 35, false, 13.8, 97.0)
     // Two candidates in stretch zone (12.8–14.3): higher levelValue → higher gain
     const sA = makeSong({ id: 101, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 14.2 })] } })
@@ -343,10 +343,12 @@ describe('computePushSuggestions', () => {
     )
     const b50 = computeB50(scores, songs)
     const sug = computePushSuggestions(b50, songs, { allScores: scores }).suggestions
-    // Both candidates should have potential > floor (14.5/97% ≈ 281)
     expect(sug.length).toBeGreaterThanOrEqual(2)
-    // Sorted by gain desc: higher levelValue = higher gain
-    expect(sug[0].gains[2].ratingGain).toBeGreaterThanOrEqual(sug[1].gains[2].ratingGain)
+    // 输出按定数升序分段，档内再按下一档收益降序
+    for (const lv of new Set(sug.map(s => s.levelValue))) {
+      const gains = sug.filter(s => s.levelValue === lv).map(s => s.gains[0].ratingGain)
+      expect(gains).toEqual([...gains].sort((a, b) => b - a))
+    }
   })
 
   it('keeps highest achievement per chart when deduplicating (precise layer)', () => {
@@ -370,25 +372,27 @@ describe('computePushSuggestions', () => {
   it('filters non-B50 charts outside stretch zone (B1+0.2)', () => {
     // Fill B35 with 13.8 charts → B1 = 13.8，硬上限 14.0
     const { songs, scores } = fillPool(1, 35, false, 13.8, 97.0)
+    // 用 9001+ 的虚构 id：101/102 这类真实 id 可能出现在 level-jump-charts 名单里，
+    // 会被跳级降权转去填充段，让本用例变成在测别的东西
     // Below zone: 11.0 (< mode−1.0) → excluded
-    const sLow = makeSong({ id: 101, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 11.0 })] } })
-    songs.set(101, sLow)
-    scores.push(makeScore({ songId: 101, levelIndex: 3, levelValue: 11.0, achievements: 97.0 }))
+    const sLow = makeSong({ id: 9001, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 11.0 })] } })
+    songs.set(9001, sLow)
+    scores.push(makeScore({ songId: 9001, levelIndex: 3, levelValue: 11.0, achievements: 97.0 }))
     // Inside zone: 14.0 (正好等于上限) → suggested
-    const sIn = makeSong({ id: 102, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 14.0 })] } })
-    songs.set(102, sIn)
-    scores.push(makeScore({ songId: 102, levelIndex: 3, levelValue: 14.0, achievements: 90.0 }))
+    const sIn = makeSong({ id: 9002, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 14.0 })] } })
+    songs.set(9002, sIn)
+    scores.push(makeScore({ songId: 9002, levelIndex: 3, levelValue: 14.0, achievements: 90.0 }))
     // Above zone: 14.8 (> 14.3) → excluded
     // 达成率刻意压低，确保它进不了 B50（否则会走「池内提升」分支而被合法推荐）
-    const sHigh = makeSong({ id: 103, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 14.8 })] } })
-    songs.set(103, sHigh)
-    scores.push(makeScore({ songId: 103, levelIndex: 3, levelValue: 14.8, achievements: 85.0 }))
+    const sHigh = makeSong({ id: 9003, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 14.8 })] } })
+    songs.set(9003, sHigh)
+    scores.push(makeScore({ songId: 9003, levelIndex: 3, levelValue: 14.8, achievements: 85.0 }))
 
     const b50 = computeB50(scores, songs)
     const sug = computePushSuggestions(b50, songs, { allScores: scores }).suggestions
-    expect(sug.find(s => s.songId === 101)).toBeUndefined()  // below zone
-    expect(sug.find(s => s.songId === 102)).toBeDefined()     // in zone
-    expect(sug.find(s => s.songId === 103)).toBeUndefined()   // above zone
+    expect(sug.find(s => s.songId === 9001)).toBeUndefined()  // below zone
+    expect(sug.find(s => s.songId === 9002)).toBeDefined()     // in zone
+    expect(sug.find(s => s.songId === 9003)).toBeUndefined()   // above zone
   })
 
   it('works with DF data (no allScores) — all estimates', () => {
@@ -597,5 +601,60 @@ describe('computePushSuggestions', () => {
     it('候选不足上限时全部返回', () => {
       expect(applyLevelQuota([mk(13.8, 1), mk(13.9, 1)], 35, 13.8)).toHaveLength(2)
     })
+  })
+})
+
+// ---- minAchievementForRating ----
+
+describe('minAchievementForRating', () => {
+  /** 暴力网格：0.01 步长扫出最小达成率，作为反解函数的参照 */
+  const brute = (lv: number, target: number): number | null => {
+    for (let i = 0; i <= 10050; i++) {
+      const ach = i / 100
+      if (computeRating(lv, ach) >= target) return ach
+    }
+    return null
+  }
+
+  it('反解出的达成率与暴力网格一致', () => {
+    const cases: Array<[number, number]> = [
+      [14.0, computeRating(14.0, 99.0)],
+      [13.7, computeRating(13.7, 98.5)],
+      [12.4, computeRating(12.4, 97.0)],
+    ]
+    for (const [lv, target] of cases) {
+      const expected = brute(lv, target)
+      expect(expected).not.toBeNull()
+      expect(minAchievementForRating(lv, target)).toBeCloseTo(expected!, 2)
+    }
+  })
+
+  it('100.5% 仍够不到目标时返回 null', () => {
+    expect(minAchievementForRating(13.0, 99999)).toBeNull()
+  })
+
+  it('定数或目标非法时返回 null', () => {
+    expect(minAchievementForRating(0, 1000)).toBeNull()
+    expect(minAchievementForRating(13.0, 0)).toBeNull()
+  })
+})
+
+// ---- nextRankTargets ----
+
+describe('nextRankTargets', () => {
+  it('S+ 成绩的下一档是 SS，而不是 SSS+', () => {
+    expect(nextRankTargets(97.8)).toEqual([98, 99, 100])
+  })
+
+  it('接近顶部时不足三档的重复封顶', () => {
+    expect(nextRankTargets(99.4)).toEqual([100, 100.5, 100.5])
+  })
+
+  it('已到顶（SSS+）时三档都封在 100.5', () => {
+    expect(nextRankTargets(100.5)).toEqual([100.5, 100.5, 100.5])
+  })
+
+  it('低段按评级阈值补齐', () => {
+    expect(nextRankTargets(94.0)).toEqual([95, 97, 98])
   })
 })

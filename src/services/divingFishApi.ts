@@ -4,7 +4,7 @@
 
 import type { DfChartInfo, DfMusic, Song } from '@/types'
 import { getCoverUrl } from '@/data/constants'
-import { toInternalSong, toInternalDfScore } from './adapter'
+import { toInternalSongs, toInternalDfScore } from './adapter'
 import type { DfScore } from './adapter'
 
 const API_BASE = import.meta.env.DEV
@@ -70,12 +70,21 @@ async function fetchWithTimeout(
 /**
  * Fetch all song metadata.
  * Returns internal Song[] format.
+ *
+ * 逐首容错：单首曲子的数据畸形只跳过该曲，不会让整个曲库加载失败。
  */
 export async function fetchMusicData(): Promise<Song[]> {
   const res = await fetchWithTimeout(`${API_BASE}/music_data`)
   const data: DfMusic[] = await res.json()
+  if (!Array.isArray(data)) {
+    throw new Error('曲库数据格式异常：期望数组')
+  }
 
-  return data.map((m) => toInternalSong(m, getCoverUrl(m.id)))
+  const { songs, failedIds } = toInternalSongs(data, getCoverUrl)
+  if (failedIds.length > 0) {
+    console.warn(`[fetchMusicData] ${failedIds.length} 首曲目解析失败已跳过：${failedIds.join(', ')}`)
+  }
+  return songs
 }
 
 /**

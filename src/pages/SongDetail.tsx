@@ -3,7 +3,7 @@
 // ============================================================
 
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Search } from 'lucide-react'
 import { useSongStore } from '@/store/songStore'
 import { useScoreStore } from '@/store/scoreStore'
@@ -30,6 +30,7 @@ import { useScrollToTop } from '@/hooks/useScrollToTop'
 export default function SongDetail() {
   const { songId } = useParams<{ songId: string }>()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   /**
    * 返回上一页而不是新开一页（navigate('/songs') 是 push）。
@@ -55,7 +56,13 @@ export default function SongDetail() {
   const { songs, loading, error, fetchSongs } = useSongStore()
   const { scores, fetchAllScores, loaded: scoresLoaded, deleteScore: deleteScoreAction } = useScoreStore()
 
-  const [selectedLevel, setSelectedLevel] = useState<LevelIndex>(3) // default MASTER
+  // 支持 ?diff=0..4 直接打开指定难度（排行/列表徽章跳转用），非法值或缺失时退回 MASTER。
+  // 注意：参数缺失时 Number(null) 等于 0，会把默认难度误判成 BASIC，必须先判 null。
+  const [selectedLevel, setSelectedLevel] = useState<LevelIndex>(() => {
+    const raw = searchParams.get('diff')
+    const num = raw == null ? NaN : Number(raw)
+    return Number.isInteger(num) && num >= 0 && num <= 4 ? (num as LevelIndex) : 3
+  })
   const [showScoreForm, setShowScoreForm] = useState(false)
   const [editingScore, setEditingScore] = useState<Score | undefined>(undefined)
 
@@ -313,6 +320,7 @@ export default function SongDetail() {
       {/* Chart info（已拆到 ChartInfoCard） */}
       {currentDiff && (
         <ChartInfoCard
+          songId={song?.id ?? 0}
           currentDiff={currentDiff}
           selectedLevel={selectedLevel}
           chartStats={chartStats ?? null}
@@ -329,6 +337,7 @@ export default function SongDetail() {
       <RateDistribution
         chartStats={chartStats ?? null}
         statsLoaded={statsLoaded}
+        songId={song?.id}
         currentDiff={currentDiff}
         officialLevelAvg={officialLevelAvg}
         levelAvg={levelAvg}

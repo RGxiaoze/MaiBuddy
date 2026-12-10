@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "gen:level-jumps": "node scripts/gen-level-jumps.mjs",
     "download:charts": "node scripts/download-charts.cjs"
   },
   "dependencies": {

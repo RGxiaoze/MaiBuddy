@@ -144,6 +144,8 @@ Diving-Fish API → adapter → scoreStore → IndexedDB 成绩表
 | `data/constants.ts` | UI常量：难度颜色/评级标签/系数表 |
 | `data/versions.ts` | 版本分组（国服/日服）+版本排序映射 |
 | `data/aliases.ts` | 社区别名加载+反向索引+子串搜索 |
+| `data/designer-aliases.ts` | 谱师署名归一化（别名/组合艺名/外号，外号查表大小写不敏感）+ 搜索命中判定 |
+| `data/level-jump-charts.ts` | 定数跳级谱面静态名单（`scripts/gen-level-jumps.mjs` 生成）+ 判定函数 |
 
 ### 存储
 | 文件 | 职责 |

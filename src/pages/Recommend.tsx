@@ -42,19 +42,26 @@ export default function Recommend() {
   const { suggestions, effectiveB50 } = usePushSuggestions()
 
   // ---- 冲分榜：核心档优先，备选档（放宽目标后补出来的）只在后面占位 ----
+  // 填充段（fill）不参与 maxGain 排序与 20 条截断：它们的收益天然最小，
+  // 混在一起会被永远挤出列表。顺序保持算法给出的「进池成本」升序。
   const pushList = useMemo(() => {
     if (!suggestions) return []
     const scored = suggestions.map(s => ({
       s,
-      maxGain: Math.max(...s.gains.map(g => g.ratingGain), s.apGain?.ratingGain ?? 0),
+      maxGain: Math.max(s.gains[0].ratingGain, s.apGain?.ratingGain ?? 0),
     }))
     scored.sort((a, b) => b.maxGain - a.maxGain)
 
-    const core = scored.filter(i => (i.s.tier ?? 1) === 1)
-    const extended = scored.filter(i => (i.s.tier ?? 1) > 1)
+    const core = scored.filter(i => (i.s.tier ?? 1) === 1 && !i.s.fill)
+    const extended = scored.filter(i => (i.s.tier ?? 1) > 1 && !i.s.fill)
+    const fills = suggestions.filter(s => s.fill).map(s => ({
+      s,
+      maxGain: Math.max(s.gains[0].ratingGain, s.apGain?.ratingGain ?? 0),
+    }))
+
     const head = core.slice(0, PUSH_LIST_LIMIT)
-    if (head.length >= PUSH_LIST_LIMIT) return head
-    return [...head, ...extended.slice(0, PUSH_LIST_LIMIT - head.length)]
+    const rest = head.length >= PUSH_LIST_LIMIT ? [] : extended.slice(0, PUSH_LIST_LIMIT - head.length)
+    return [...head, ...rest, ...fills]
   }, [suggestions])
 
   // ---- 玩家当前水平（B35 定数众数）----

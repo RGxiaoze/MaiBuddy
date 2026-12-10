@@ -12,6 +12,7 @@ import { summarizeChanges, buildChartSeries, type LevelPoint } from '@/utils/lev
 import { CONFIDENCE_LABELS, type TierRow } from '@/utils/tierFit'
 import { fitDeviationClass, TIER_RAINBOW, TIER_PLUS_COLOR, TIER_TEXT_COLORS } from '@/utils/rateDisplay'
 import { EARLY_VERSION_MAX } from '@/config/algorithms'
+import { isLevelJumpChart } from '@/data/level-jump-charts'
 import type { ChartStatSummary } from '@/services/statsService'
 import type { ChartDifficulty, LevelIndex } from '@/types'
 
@@ -19,6 +20,7 @@ import type { ChartDifficulty, LevelIndex } from '@/types'
 const LevelHistoryChart = lazy(() => import('@/components/charts/LevelHistoryChart'))
 
 interface ChartInfoCardProps {
+  songId: number
   currentDiff: ChartDifficulty
   selectedLevel: LevelIndex
   chartStats: ChartStatSummary | null
@@ -34,6 +36,7 @@ interface ChartInfoCardProps {
 }
 
 export default function ChartInfoCard({
+  songId,
   currentDiff,
   selectedLevel,
   chartStats,
@@ -49,6 +52,8 @@ export default function ChartInfoCard({
   const changeSummary = levelPoints ? summarizeChanges(levelPoints) : null
   const historySeries = levelPoints ? buildChartSeries(levelPoints, currentDiff.levelValue, historyYears) : null
   const [showHistory, setShowHistory] = useState(false)
+  // 2022 年后的定数调整中跨过档位：旧成绩让拟合定数偏高，提示玩家别全信
+  const levelJump = isLevelJumpChart(songId, selectedLevel)
 
   return (
     <div className="bg-surface border border-border rounded-lg p-4 sm:p-5 mb-4">
@@ -69,6 +74,11 @@ export default function ChartInfoCard({
               {changeSummary.count > 1 ? `（${changeSummary.count} 次）` : `（${changeSummary.latestYear}）`}
               <span className="text-[10px] opacity-70">{showHistory ? '▲' : '▾'}</span>
             </button>
+          )}
+          {levelJump && (
+            <p className="text-[11px] text-text-tertiary mt-1">
+              定数调整跨过档位，社区拟合定数可能偏高
+            </p>
           )}
         </div>
         <div>

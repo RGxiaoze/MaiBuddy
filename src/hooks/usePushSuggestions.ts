@@ -34,7 +34,7 @@ export interface PushHookResult {  /** Effective B50 (DF data takes priority whe
 }
 
 export function usePushSuggestions(): PushHookResult {
-  const { localB50, onlineBest35, onlineBest15, onlineRating, onlinePlayerName } = usePlayerStore()
+  const { localB50, onlineBest35, onlineBest15, onlineRating } = usePlayerStore()
   const { scores } = useScoreStore()
   const { songs } = useSongStore()
 
@@ -96,7 +96,9 @@ export function usePushSuggestions(): PushHookResult {
     }
 
     return { suggestions: merged, precisionNote }
-  }, [effectiveB50, localB50, scores, songs, statsReady, onlinePlayerName, onlineBest35, onlineBest15])
+    // 依赖只保留真正影响结果的输入：effectiveB50 已覆盖 localB50 / onlineBest35 / onlineBest15，
+    // onlinePlayerName 在计算中并未使用。旧写法会因这些冗余依赖触发多余的全库重扫。
+  }, [effectiveB50, scores, songs, statsReady])
 
   return {
     effectiveB50,

@@ -36,6 +36,27 @@ export function rankOfAchievement(achievements: number): RateType {
   return 'b'
 }
 
+/**
+ * 评级阈值（升序），用于「当前档 → 下一档」的目标链。
+ * 与 `RANK_THRESHOLDS` 同源，但单独列出：推分只需要阈值，不需要 rate 标签。
+ */
+const RANK_STEPS: readonly number[] = [70, 75, 80, 90, 95, 97, 98, 99, 100, 100.5]
+
+/**
+ * 从当前达成率出发的「下一档 / 再下一档 / 再再下一档」目标达成率。
+ *
+ * 玩家在 S+ 时应被推「打到 SS」，而不是被推「打到 SSS+」——
+ * 后者收益数字更大，但不可执行。已经到顶（SSS+）时三档都返回 100.5，
+ * 收益自然为 0，由 AP 通道接手。
+ */
+export function nextRankTargets(achievements: number): [number, number, number] {
+  const cap = Math.min(achievements, MAX_ACHIEVEMENTS)
+  const idx = RANK_STEPS.findIndex((min) => min > cap + 1e-9)
+  const from = idx === -1 ? RANK_STEPS.length - 1 : idx
+  const pick = (i: number) => RANK_STEPS[Math.min(i, RANK_STEPS.length - 1)]
+  return [pick(from), pick(from + 1), pick(from + 2)]
+}
+
 // Validate coefficient table ordering at module load (dev-only guard)
 if (import.meta.env.DEV) {
   for (let i = 1; i < COEFFICIENT_TABLE.length; i++) {
@@ -87,4 +108,36 @@ export function computeRating(levelValue: number, achievements: number, fcType?:
   }
 
   return rating
+}
+
+/**
+ * 反解「达到目标 rating 所需的最低达成率」。
+ *
+ * 用于推分填充段：判断一首谱要打到多少才能挤进池子（替换地板）。
+ * rating 对达成率单调不减（系数按档位提高、达成率线性放大），
+ * 因此在 [0, 100.5] 上二分，结果向上取整到 0.01，再回退到真正的最小值。
+ *
+ * @param levelValue - 谱面定数
+ * @param targetRating - 目标 rating（通常取「池地板 + 1」，即严格挤进池子）
+ * @returns 达成率（0.01 精度）；100.5% 仍达不到目标时返回 null
+ */
+export function minAchievementForRating(levelValue: number, targetRating: number): number | null {
+  if (levelValue <= 0 || targetRating <= 0) return null
+  if (computeRating(levelValue, MAX_ACHIEVEMENTS) < targetRating) return null
+
+  let lo = 0
+  let hi = MAX_ACHIEVEMENTS
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2
+    if (computeRating(levelValue, mid) >= targetRating) hi = mid
+    else lo = mid
+  }
+
+  // 向上取整到 0.01（达成率只有两位小数），再回退到真正满足目标的最小值
+  let ach = Math.ceil(hi * 100) / 100
+  if (computeRating(levelValue, ach) < targetRating) ach = Math.round((ach + 0.01) * 100) / 100
+  while (ach > 0.01 && computeRating(levelValue, Math.round((ach - 0.01) * 100) / 100) >= targetRating) {
+    ach = Math.round((ach - 0.01) * 100) / 100
+  }
+  return ach
 }
