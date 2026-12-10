@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "6cdeebf",
+        "type": "feat",
+        "message": "高频谱师外号表扩充与 red phoenix 修正",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "022e068",
         "type": "feat",
         "message": "谱师常用名/外号搜索与别名表修正",

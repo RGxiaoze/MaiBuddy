@@ -56,10 +56,12 @@ export default function SongDetail() {
   const { songs, loading, error, fetchSongs } = useSongStore()
   const { scores, fetchAllScores, loaded: scoresLoaded, deleteScore: deleteScoreAction } = useScoreStore()
 
-  // 支持 ?diff=0..4 直接打开指定难度（排行页跳转用），非法值退回 MASTER
+  // 支持 ?diff=0..4 直接打开指定难度（排行/列表徽章跳转用），非法值或缺失时退回 MASTER。
+  // 注意：参数缺失时 Number(null) 等于 0，会把默认难度误判成 BASIC，必须先判 null。
   const [selectedLevel, setSelectedLevel] = useState<LevelIndex>(() => {
-    const raw = Number(searchParams.get('diff'))
-    return Number.isInteger(raw) && raw >= 0 && raw <= 4 ? (raw as LevelIndex) : 3
+    const raw = searchParams.get('diff')
+    const num = raw == null ? NaN : Number(raw)
+    return Number.isInteger(num) && num >= 0 && num <= 4 ? (num as LevelIndex) : 3
   })
   const [showScoreForm, setShowScoreForm] = useState(false)
   const [editingScore, setEditingScore] = useState<Score | undefined>(undefined)

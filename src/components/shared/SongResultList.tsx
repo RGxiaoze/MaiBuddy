@@ -147,7 +147,7 @@ export default function SongResultList({
   }
 
   /** 进详情页前记住当前滚动位置，返回时由上面的 effect 恢复 */
-  const openSong = (id: number) => {
+  const openSong = (id: number, diff?: number) => {
     if (resumeScrollKey) {
       try {
         sessionStorage.setItem(resumeScrollKey, String(window.scrollY))
@@ -155,7 +155,7 @@ export default function SongResultList({
         // 隐私模式 / 存储被禁用时放弃记忆，不影响跳转
       }
     }
-    navigate(`/songs/${id}`)
+    navigate(`/songs/${id}${diff != null ? `?diff=${diff}` : ''}`)
   }
 
   return (
@@ -215,7 +215,9 @@ export default function SongResultList({
                         return (
                           <span key={idx} className="inline-flex items-center gap-0.5">
                             <span
-                              className={`${LEVEL_BADGE_CLASS} py-0.5 rounded text-xs font-medium leading-tight ${hit ? 'ring-2 ring-accent ring-offset-1' : ''}`}
+                              onClick={(e) => { e.stopPropagation(); openSong(song.id, idx) }}
+                              title={`查看 ${label} 难度详情`}
+                              className={`${LEVEL_BADGE_CLASS} py-0.5 rounded text-xs font-medium leading-tight cursor-pointer hover:brightness-110 ${hit ? 'ring-2 ring-accent ring-offset-1' : ''}`}
                               style={{ backgroundColor: badgeBg, color: badgeFg }}
                             >
                               {label}
@@ -280,7 +282,9 @@ export default function SongResultList({
                       return (
                         <span key={idx} className="inline-flex items-center gap-0.5">
                           <span
-                            className={`${LEVEL_BADGE_CLASS} py-0.5 rounded text-[11px] font-medium leading-tight ${hit ? 'ring-2 ring-accent ring-offset-1' : ''}`}
+                            onClick={(e) => { e.stopPropagation(); openSong(song.id, idx) }}
+                            title={`查看 ${label} 难度详情`}
+                            className={`${LEVEL_BADGE_CLASS} py-0.5 rounded text-[11px] font-medium leading-tight cursor-pointer hover:brightness-110 ${hit ? 'ring-2 ring-accent ring-offset-1' : ''}`}
                             style={{ backgroundColor: badgeBg, color: badgeFg }}
                           >
                             {label}
