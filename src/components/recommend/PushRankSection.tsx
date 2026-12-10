@@ -20,18 +20,17 @@ const POOL_FILTERS = [
 ] as const
 
 /**
-/**
- * 取「实际收益最大那一档」的当前值与目标达成率。
- * 目标可能被「现实目标」截断（如 14.9 定数只能期望 100.0%），
- * 因此不能用写死的 SSS+，必须按收益最大的那档取。
+ * 取「下一档」的当前值与目标达成率。
+ *
+ * 三档目标是动态的（当前档 +1 / +2 / +3），下一档就是 gains[0]。
+ * 已 SSS+ 的谱下一档收益为 0，此时改走 AP 通道。
  */
 function bestTargetProgress(s: PushSuggestion): { current: number; target: number } {
-  const apGain = s.apGain?.ratingGain ?? -Infinity
-  const bestGain = s.gains.reduce((a, b) => (b.ratingGain > a.ratingGain ? b : a))
-  if (s.apGain && apGain >= bestGain.ratingGain) {
-    return { current: s.currentAchievements, target: s.apGain.targetAch }
+  const apGain = s.apGain?.ratingGain ?? 0
+  if (apGain > 0 && s.gains[0].ratingGain === 0) {
+    return { current: s.currentAchievements, target: s.apGain!.targetAch }
   }
-  return { current: s.currentAchievements, target: bestGain.targetAch }
+  return { current: s.currentAchievements, target: s.gains[0].targetAch }
 }
 
 function PushGroup({ title, items, tagColor, defaultVisible, preserveOrder = false }: {

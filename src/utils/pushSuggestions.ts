@@ -7,14 +7,14 @@ import type { ScoreRecord } from '@/db/database'
 import type { Song } from '@/types'
 import type { ChartStatSummary } from '@/services/statsService'
 import { type B50Result } from './b50'
-import { computeRating, minAchievementForRating } from './rating'
+import { computeRating, minAchievementForRating, nextRankTargets } from './rating'
 import { classifyDifficulty, achievableTargetFor, typicalAchievement, TYPICAL_STRETCH, TYPICAL_STRETCH_B15, type LevelSample } from './difficultyTier'
 import { isChartExcluded } from '@/data/excluded-charts'
 import { predictLevelToAch } from './regression'
 import {
   MAX_ACHIEVEMENTS, UTAGE_ID_THRESHOLD, B35_FALLBACK_LEVEL, B35_MODE_MIN_COUNT,
   SKIP_LOW_LEVEL, SKIP_LOW_ACH,
-  SSSP_SORT_WEIGHT, SUGGESTION_SORT_TOLERANCE,
+  SUGGESTION_SORT_TOLERANCE,
   B15_SIZE, MAX_B15_SUGGESTIONS, MAX_B35_SUGGESTIONS,
   RECOMMEND_CAP_ABOVE_MODE, RECOMMEND_CAP_SIMPLE_ABOVE_MODE, SIMPLE_FIT_DIFF_GAP, SIMPLE_TARGET_FLOOR,
   EARLY_VERSION_MAX, PREDICT_MIN_ACH,
@@ -22,9 +22,6 @@ import {
 } from '@/config/algorithms'
 
 // ---- Types ----
-
-/** Three target achievement levels */
-export const TARGET_LEVELS = [99, 100, 100.5] as const
 
 /** A single target's gain info */
 export interface PushGain {
@@ -154,8 +151,10 @@ function compareSuggestion(a: PushSuggestion, b: PushSuggestion): number {
   }
   if (aHasAP !== bHasAP) return aHasAP ? 1 : -1
 
-  const aScore = a.gains[2].ratingGain * (1 + a.sssPlusRate * SSSP_SORT_WEIGHT)
-  const bScore = b.gains[2].ratingGain * (1 + b.sssPlusRate * SSSP_SORT_WEIGHT)
+  // 排序按「下一档收益」：S+ 玩家该看到「打到 SS 能拿多少」，
+  // 而不是被 SSS+ 的虚高收益带着去追一个打不到的目标。
+  const aScore = a.gains[0].ratingGain
+  const bScore = b.gains[0].ratingGain
   if (Math.abs(bScore - aScore) < SUGGESTION_SORT_TOLERANCE) {
     // 同收益时：样本偏斜（隐藏区域等）的谱靠后，再按定数降序
     const aUnreliable = a.reliable === false ? 1 : 0
@@ -608,7 +607,7 @@ export function computePushSuggestions(
           stats?.apRate ?? 0,
           precision,
           floorRating,
-          TARGET_LEVELS,
+          nextRankTargets(currentAch),
           targetCeiling,
         )
         cand.reliable = stats?.reliable !== false && !isEarlyChart
@@ -632,7 +631,7 @@ export function computePushSuggestions(
         // 不再把目标向下截断——否则「100.24% 打到 100.0 目标」会被判为无提升空间。
         const capFor = (targetAch: number) =>
           currentAch >= realistic ? targetAch : Math.min(realistic, targetAch)
-        const lifts: PushGain[] = TARGET_LEVELS.map((targetAch) => {
+        const lifts: PushGain[] = nextRankTargets(currentAch).map((targetAch) => {
           const cappedTarget = capFor(targetAch)
           const targetRating = computeRating(lv, Math.min(cappedTarget, MAX_ACHIEVEMENTS))
           const ratingGain = Math.max(0, targetRating - currentRating)

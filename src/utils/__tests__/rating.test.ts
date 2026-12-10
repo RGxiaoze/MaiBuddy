@@ -3,7 +3,7 @@
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
-import { computeRating, minAchievementForRating, AP_RATING_BONUS_ENABLED } from '@/utils/rating'
+import { computeRating, minAchievementForRating, nextRankTargets, AP_RATING_BONUS_ENABLED } from '@/utils/rating'
 import { computeB50, computeTheoreticalMaxRating, computeTheoreticalMaxBoth } from '@/utils/b50'
 import { applyLevelQuota, computePushSuggestions, computeRecommendCaps, isSimpleChart } from '@/utils/pushSuggestions'
 import type { PushSuggestion } from '@/utils/pushSuggestions'
@@ -331,7 +331,7 @@ describe('computePushSuggestions', () => {
     expect(computePushSuggestions(b50, map, { allScores: scores }).suggestions.find(s => s.songId === 100001)).toBeUndefined()
   })
 
-  it('sorts suggestions by gains[2].ratingGain descending', () => {
+  it('同一档内按「下一档收益」降序排列', () => {
     const { songs, scores } = fillPool(1, 35, false, 13.8, 97.0)
     // Two candidates in stretch zone (12.8–14.3): higher levelValue → higher gain
     const sA = makeSong({ id: 101, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 14.2 })] } })
@@ -343,10 +343,12 @@ describe('computePushSuggestions', () => {
     )
     const b50 = computeB50(scores, songs)
     const sug = computePushSuggestions(b50, songs, { allScores: scores }).suggestions
-    // Both candidates should have potential > floor (14.5/97% ≈ 281)
     expect(sug.length).toBeGreaterThanOrEqual(2)
-    // Sorted by gain desc: higher levelValue = higher gain
-    expect(sug[0].gains[2].ratingGain).toBeGreaterThanOrEqual(sug[1].gains[2].ratingGain)
+    // 输出按定数升序分段，档内再按下一档收益降序
+    for (const lv of new Set(sug.map(s => s.levelValue))) {
+      const gains = sug.filter(s => s.levelValue === lv).map(s => s.gains[0].ratingGain)
+      expect(gains).toEqual([...gains].sort((a, b) => b - a))
+    }
   })
 
   it('keeps highest achievement per chart when deduplicating (precise layer)', () => {
@@ -632,5 +634,25 @@ describe('minAchievementForRating', () => {
   it('定数或目标非法时返回 null', () => {
     expect(minAchievementForRating(0, 1000)).toBeNull()
     expect(minAchievementForRating(13.0, 0)).toBeNull()
+  })
+})
+
+// ---- nextRankTargets ----
+
+describe('nextRankTargets', () => {
+  it('S+ 成绩的下一档是 SS，而不是 SSS+', () => {
+    expect(nextRankTargets(97.8)).toEqual([98, 99, 100])
+  })
+
+  it('接近顶部时不足三档的重复封顶', () => {
+    expect(nextRankTargets(99.4)).toEqual([100, 100.5, 100.5])
+  })
+
+  it('已到顶（SSS+）时三档都封在 100.5', () => {
+    expect(nextRankTargets(100.5)).toEqual([100.5, 100.5, 100.5])
+  })
+
+  it('低段按评级阈值补齐', () => {
+    expect(nextRankTargets(94.0)).toEqual([95, 97, 98])
   })
 })

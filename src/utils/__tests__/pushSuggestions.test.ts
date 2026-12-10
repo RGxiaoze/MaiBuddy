@@ -267,8 +267,9 @@ describe('收益计算：目标不高于当前成绩时不得计分', () => {
     expect(suggestions.some((s) => s.songId === 5000)).toBe(false)
   })
 
-  it('目标档低于当前成绩时该档不计分，但更高档仍正常计分', () => {
-    // 候选 13.2 当前 100.0%：SS(99%) 与 SSS(100%) 两档都无提升，SSS+ 仍有
+  it('已越过的档位不计分：当前 100.0% 时动态三档只剩 SSS+', () => {
+    // 候选 13.2 当前 100.0%：SS(98%) / SS+(99%) / SSS(100%) 都已被越过，
+    // 「下一档」直接从 SSS+(100.5%) 起算，不会退回已完成的档位要收益
     const b50 = makeB50(13.0)
     const songs = new Map([[5001, song(5001, 13.2)]])
     const scores = [score(5001, 13.2, 100.0)]
@@ -277,9 +278,9 @@ describe('收益计算：目标不高于当前成绩时不得计分', () => {
     const hit = suggestions.find((s) => s.songId === 5001)
 
     expect(hit).toBeDefined()
-    expect(hit!.gains[0].ratingGain).toBe(0)
-    expect(hit!.gains[1].ratingGain).toBe(0)
-    expect(hit!.gains[2].ratingGain).toBeGreaterThan(0)
+    expect(hit!.gains[0].targetAch).toBe(100.5)
+    expect(hit!.gains[1].targetAch).toBe(100.5)
+    expect(hit!.gains[0].ratingGain).toBeGreaterThan(0)
   })
 
   it('当前成绩低于地板时，仍按地板为基准计算收益', () => {

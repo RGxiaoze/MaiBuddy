@@ -36,6 +36,27 @@ export function rankOfAchievement(achievements: number): RateType {
   return 'b'
 }
 
+/**
+ * 评级阈值（升序），用于「当前档 → 下一档」的目标链。
+ * 与 `RANK_THRESHOLDS` 同源，但单独列出：推分只需要阈值，不需要 rate 标签。
+ */
+const RANK_STEPS: readonly number[] = [70, 75, 80, 90, 95, 97, 98, 99, 100, 100.5]
+
+/**
+ * 从当前达成率出发的「下一档 / 再下一档 / 再再下一档」目标达成率。
+ *
+ * 玩家在 S+ 时应被推「打到 SS」，而不是被推「打到 SSS+」——
+ * 后者收益数字更大，但不可执行。已经到顶（SSS+）时三档都返回 100.5，
+ * 收益自然为 0，由 AP 通道接手。
+ */
+export function nextRankTargets(achievements: number): [number, number, number] {
+  const cap = Math.min(achievements, MAX_ACHIEVEMENTS)
+  const idx = RANK_STEPS.findIndex((min) => min > cap + 1e-9)
+  const from = idx === -1 ? RANK_STEPS.length - 1 : idx
+  const pick = (i: number) => RANK_STEPS[Math.min(i, RANK_STEPS.length - 1)]
+  return [pick(from), pick(from + 1), pick(from + 2)]
+}
+
 // Validate coefficient table ordering at module load (dev-only guard)
 if (import.meta.env.DEV) {
   for (let i = 1; i < COEFFICIENT_TABLE.length; i++) {

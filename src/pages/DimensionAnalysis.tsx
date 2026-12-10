@@ -19,6 +19,7 @@ import { getTagMeta, type ChartTag } from '@/utils/chartTags'
 import { loadStats, getChartStats, isStatsLoaded } from '@/services/statsService'
 import { loadKB, getLadderStrategy, type KnowledgeBase } from '@/utils/knowledgeBase'
 import type { ChartDifficulty } from '@/types'
+import { RATE_DISPLAY, achievementsToRate } from '@/data/constants'
 import RadarChart, { type RadarDataPoint } from '@/components/charts/RadarChart'
 import ErrorBoundary from '@/components/shared/ErrorBoundary'
 
@@ -419,13 +420,16 @@ export default function DimensionAnalysis() {
                     </p>
                     <div className="space-y-1.5">
                       {phase.songs.slice(0, 5).map(s => {
+                        // 三档目标是动态的（当前档 +1/+2/+3），标签必须从目标达成率推导，
+                        // 否则会把「下一档」错误标成 SSS+
+                        const gainIdx = s.gains[2].ratingGain > 0 ? 2 : s.gains[1].ratingGain > 0 ? 1 : 0
                         const maxGain = s.apGain?.ratingGain
                           ? { label: 'AP +1', gain: s.apGain.ratingGain, color: 'text-success' }
-                          : s.gains[2].ratingGain > 0
-                            ? { label: 'SSS+', gain: s.gains[2].ratingGain, color: 'text-text' }
-                            : s.gains[1].ratingGain > 0
-                              ? { label: 'SSS', gain: s.gains[1].ratingGain, color: 'text-text-secondary' }
-                              : { label: 'SS+', gain: s.gains[0].ratingGain, color: 'text-text-tertiary' }
+                          : {
+                            label: RATE_DISPLAY[achievementsToRate(s.gains[gainIdx].targetAch)],
+                            gain: s.gains[gainIdx].ratingGain,
+                            color: gainIdx === 2 ? 'text-text' : gainIdx === 1 ? 'text-text-secondary' : 'text-text-tertiary',
+                          }
                         return (
                           <Link key={`${s.songId}-${s.levelIndex}`}
                             to={"/songs/" + s.songId}

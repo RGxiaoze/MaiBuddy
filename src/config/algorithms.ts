@@ -279,9 +279,6 @@ export const DIFF_FALLBACK_GAP_THRESHOLD = 5
 /** 推分建议排序时 ratingGain 平局判定容差 */
 export const SUGGESTION_SORT_TOLERANCE = 0.1
 
-/** SSS+ 率在排序中的加权系数（ratingGain × (1 + sssPlusRate × 此值)） */
-export const SSSP_SORT_WEIGHT = 2
-
 // ---- realisticTargetAch 分段（谱面定数与舒适区的差距 → 合理目标达成率） ----
 
 /** gap ≤ -0.5（远低于舒适区）→ 理论天花板 */

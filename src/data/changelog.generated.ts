@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "26acca0",
+        "type": "feat",
+        "message": "推分名额填不满时按「进池成本」补位高定数谱面",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "f8b7bb6",
         "type": "feat",
         "message": "新增谱师外号 happy 并让外号查表大小写不敏感",

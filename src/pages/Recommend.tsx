@@ -48,7 +48,7 @@ export default function Recommend() {
     if (!suggestions) return []
     const scored = suggestions.map(s => ({
       s,
-      maxGain: Math.max(...s.gains.map(g => g.ratingGain), s.apGain?.ratingGain ?? 0),
+      maxGain: Math.max(s.gains[0].ratingGain, s.apGain?.ratingGain ?? 0),
     }))
     scored.sort((a, b) => b.maxGain - a.maxGain)
 
@@ -56,7 +56,7 @@ export default function Recommend() {
     const extended = scored.filter(i => (i.s.tier ?? 1) > 1 && !i.s.fill)
     const fills = suggestions.filter(s => s.fill).map(s => ({
       s,
-      maxGain: Math.max(...s.gains.map(g => g.ratingGain), s.apGain?.ratingGain ?? 0),
+      maxGain: Math.max(s.gains[0].ratingGain, s.apGain?.ratingGain ?? 0),
     }))
 
     const head = core.slice(0, PUSH_LIST_LIMIT)
