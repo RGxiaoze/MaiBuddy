@@ -16,6 +16,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "date": "2026-12-11",
+    "commits": [
+      {
+        "hash": "703ca9b",
+        "type": "feat",
+        "message": "新增达成率排行板块（/rank）",
+        "label": "新功能",
+        "color": "green"
+      }
+    ]
+  },
+  {
     "date": "2026-12-08",
     "commits": [
       {

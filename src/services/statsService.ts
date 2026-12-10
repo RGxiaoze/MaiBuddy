@@ -6,7 +6,7 @@ import { fetchChartStats, type ChartStatsResponse } from './divingFishApi'
 import { getCachedStats, setCachedStats } from '@/db/database'
 import { isReliableCount } from '@/utils/sampleReliability'
 import { getInstallYear, loadInstallYear } from './installYearService'
-import { FIT_DIFF_YEAR_CORRECTION, SSS_FIT_YEAR_CORRECTION } from '@/config/algorithms'
+import { FIT_DIFF_YEAR_CORRECTION, SSS_FIT_YEAR_CORRECTION, UTAGE_ID_THRESHOLD } from '@/config/algorithms'
 import { computeTierRates, type TierRates } from '@/utils/tierRates'
 import type { FitDiffSource } from '@/types'
 
@@ -357,14 +357,14 @@ export async function loadStats(officialLevelMap?: Map<string, number>): Promise
   if (_loaded) {
     if (officialLevelMap && officialLevelMap.size > 0 && !_officialLevelAvgs) {
       const data = await getCachedStats()
-      if (data) _officialLevelAvgs = buildOfficialLevelAvgs(data, officialLevelMap)
+      if (data) _officialLevelAvgs = buildOfficialLevelAvgs(stripUtage(data), officialLevelMap)
     }
     // 兜底实装年映射晚于首次构建才注入时，重建一次，
     // 否则新曲仍然拿不到校正（箭头照旧不出现）
     if (!_builtWithYearMap && _songYearMap) {
       const data = await getCachedStats()
       if (data) {
-        _chartStats = buildChartStats(data)
+        _chartStats = buildChartStats(stripUtage(data))
         _builtWithYearMap = true
       }
     }
@@ -377,7 +377,7 @@ export async function loadStats(officialLevelMap?: Map<string, number>): Promise
     // After the existing load completes, check if official avgs need building
     if (_loaded && officialLevelMap && officialLevelMap.size > 0 && !_officialLevelAvgs) {
       const data = await getCachedStats()
-      if (data) _officialLevelAvgs = buildOfficialLevelAvgs(data, officialLevelMap)
+      if (data) _officialLevelAvgs = buildOfficialLevelAvgs(stripUtage(data), officialLevelMap)
     }
     return
   }
@@ -410,13 +410,14 @@ export async function loadStats(officialLevelMap?: Map<string, number>): Promise
         fetchChartStats().then(d => setCachedStats(d)).catch(() => {})
       }
 
-      _chartStats = buildChartStats(data)
-      _levelAvgs = buildLevelAvgs(data)
-      _fitDiffAvgs = buildFitDiffAvgs(data)
-      _levelRates = buildLevelRates(data)
+      const clean = stripUtage(data)
+      _chartStats = buildChartStats(clean)
+      _levelAvgs = buildLevelAvgs(clean)
+      _fitDiffAvgs = buildFitDiffAvgs(clean)
+      _levelRates = buildLevelRates(clean)
       _builtWithYearMap = _songYearMap !== null
       if (officialLevelMap && officialLevelMap.size > 0) {
-        _officialLevelAvgs = buildOfficialLevelAvgs(data, officialLevelMap)
+        _officialLevelAvgs = buildOfficialLevelAvgs(clean, officialLevelMap)
       }
       _loaded = true
     } catch (err) {
@@ -508,6 +509,24 @@ export function hasSampleCount(data: ChartStatsResponse): boolean {
     }
   }
   return false
+}
+
+/**
+ * 剔除宴会场谱面（ID ≥ UTAGE_ID_THRESHOLD）。
+ *
+ * 宴会场谱面的全服统计数据不可靠（样本少、`diff` 带问号后缀），且它们没有
+ * 常规定数体系。任何跨谱面的聚合与榜单都不应纳入，否则会把正常档位的
+ * 平均值和排名拉偏。单谱面统计也一并剔除——宴谱详情页直接显示无数据。
+ *
+ * `diff_data` 等聚合字段原样保留：它们按档位整体统计，UI 层已按档位过滤。
+ */
+export function stripUtage(data: ChartStatsResponse): ChartStatsResponse {
+  const kept: ChartStatsResponse['charts'] = {}
+  for (const [id, entries] of Object.entries(data.charts)) {
+    if (Number(id) >= UTAGE_ID_THRESHOLD) continue
+    kept[id] = entries
+  }
+  return { ...data, charts: kept }
 }
 
 function buildChartStats(data: ChartStatsResponse): Map<string, ChartStatSummary> {
@@ -750,10 +769,11 @@ export async function forceRefreshStats(): Promise<void> {
     const data = await fetchChartStats()
     await setCachedStats(data)
     // Rebuild in-memory from fresh data (atomic replacement)
-    _chartStats = buildChartStats(data)
-    _levelAvgs = buildLevelAvgs(data)
-    _fitDiffAvgs = buildFitDiffAvgs(data)
-    _levelRates = buildLevelRates(data)
+    const clean = stripUtage(data)
+    _chartStats = buildChartStats(clean)
+    _levelAvgs = buildLevelAvgs(clean)
+    _fitDiffAvgs = buildFitDiffAvgs(clean)
+    _levelRates = buildLevelRates(clean)
     _builtWithYearMap = _songYearMap !== null
     // _officialLevelAvgs / _officialLevelRates 依赖外部 officialLevelMap —
     // 清空，等下次 loadStats() 带 map 时一起重建

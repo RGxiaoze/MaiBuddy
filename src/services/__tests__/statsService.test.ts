@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeSssFitDiff, computeRateRank, buildRateBuckets, SSS_FIT_SLOPE, hasSampleCount, getStdevLevel, STDEV_LEVELS } from '../statsService'
+import { computeSssFitDiff, computeRateRank, buildRateBuckets, stripUtage, SSS_FIT_SLOPE, hasSampleCount, getStdevLevel, STDEV_LEVELS } from '../statsService'
 import type { ChartStatSummary, FitDiffAvg } from '../statsService'
 
 function makeStat(overrides: Partial<ChartStatSummary> = {}): ChartStatSummary {
@@ -162,5 +162,39 @@ describe('buildRateBuckets — 七档榜单分桶', () => {
       chart(1, 12, [], []),
     ])
     expect(buckets.get(12)).toBeUndefined()
+  })
+})
+
+describe('stripUtage — 剔除宴会场谱面', () => {
+  const makeChartEntry = (diff: string) => ({
+    diff,
+    fit_diff: 12,
+    avg: 98,
+    std_dev: 2,
+    dist: new Array(14).fill(1),
+    fc_dist: new Array(5).fill(1),
+    cnt: 100,
+  })
+
+  const makeData = (ids: string[]) =>
+    ({
+      charts: Object.fromEntries(ids.map((id) => [id, [makeChartEntry('12'), makeChartEntry('13')]])),
+      diff_data: { '12': { achievements: 98, dist: [], fc_dist: [] } },
+    }) as unknown as Parameters<typeof stripUtage>[0]
+
+  it('id >= 100000 的宴会场曲目被移除', () => {
+    const out = stripUtage(makeData(['1', '2', '100018', '100022']))
+    expect(Object.keys(out.charts)).toEqual(['1', '2'])
+  })
+
+  it('diff_data 等其他字段原样保留', () => {
+    const out = stripUtage(makeData(['100018']))
+    expect(out.diff_data).toBeDefined()
+    expect(Object.keys(out.diff_data)).toEqual(['12'])
+  })
+
+  it('没有宴谱时原样返回', () => {
+    const out = stripUtage(makeData(['1', '2', '3']))
+    expect(Object.keys(out.charts)).toHaveLength(3)
   })
 })
