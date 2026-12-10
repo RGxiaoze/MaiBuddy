@@ -16,6 +16,11 @@ describe('normalizeDesignerName', () => {
     expect(normalizeDesignerName('緑風 犬三郎')).toBe('はっぴー')
   })
 
+  it('あまくちジンジャー：EL DiABLO / あまくちヘルツ 是同一人的不同名义', () => {
+    expect(normalizeDesignerName('EL DiABLO')).toBe('あまくちジンジャー')
+    expect(normalizeDesignerName('あまくちヘルツ')).toBe('あまくちジンジャー')
+  })
+
   it('サファ太的各写法归并', () => {
     expect(normalizeDesignerName('Safata.GHz')).toBe('サファ太')
     expect(normalizeDesignerName('safaTAmago')).toBe('サファ太')
@@ -80,6 +85,11 @@ describe('formatDesignerName', () => {
     expect(formatDesignerName('jacK on Phoenix')).toBe('jacK on Phoenix（Jack + 小鳥遊さん）')
     expect(formatDesignerName('red phoenix')).toBe('red phoenix（redarrow + 小鳥遊さん）')
   })
+
+  it('あまくちジンジャー的合作署名展开成员', () => {
+    expect(formatDesignerName('Jack vs あまくちジンジャー')).toBe('Jack vs あまくちジンジャー（Jack + あまくちジンジャー）')
+    expect(formatDesignerName('翠楼屋 vs あまくちジンジャー')).toBe('翠楼屋 vs あまくちジンジャー（サファ太 + あまくちジンジャー）')
+  })
 })
 
 describe('designerMatchesToken', () => {
@@ -104,6 +114,8 @@ describe('designerMatchesToken', () => {
     expect(designerMatchesToken('華火職人', '大国奏音')).toBe(true)
     expect(designerMatchesToken('mai-Star', 'maistar')).toBe(true)
     expect(designerMatchesToken('はっぴー', 'happy')).toBe(true)
+    expect(designerMatchesToken('あまくちヘルツ', '甜口姜')).toBe(true)
+    expect(designerMatchesToken('あまくちジンジャー', 'EL DiABLO')).toBe(true)
   })
 
   it('英文外号大小写不敏感', () => {
@@ -126,6 +138,7 @@ describe('designerMatchesToken', () => {
 describe('matchDesignerNickname', () => {
   it('命中外号返回常用名，大小写不敏感', () => {
     expect(matchDesignerNickname('happy')).toBe('はっぴー')
+    expect(matchDesignerNickname('甜口姜')).toBe('あまくちジンジャー')
     expect(matchDesignerNickname('Happy')).toBe('はっぴー')
     expect(matchDesignerNickname('Maistar')).toBe('mai-Star')
   })

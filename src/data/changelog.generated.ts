@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "a101940",
+        "type": "feat",
+        "message": "定数跳级谱面降权并标注，避免拟合虚高曲抢占推荐",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "6fc087f",
         "type": "feat",
         "message": "推分排序改用「下一档收益」，三档目标随当前成绩动态化",
