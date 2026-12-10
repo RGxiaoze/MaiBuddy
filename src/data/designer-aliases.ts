@@ -35,9 +35,8 @@ export const DESIGNER_ALIASES: Record<string, string> = {
   'シチミッピー': '7.3Hz',
   // The ALiEN 是隅田川星人的高难谱马甲
   'The ALiEN': '隅田川星人',
-  // Phoenix 系列属于小鳥遊さん（含 -ZONE- 的署名另有サファ太，见组合表）
+  // Phoenix 属于小鳥遊さん（含 -ZONE- / red 的合作署名见组合表）
   'Phoenix': '小鳥遊さん',
-  'red phoenix': '小鳥遊さん',
   'maimai TEAM DX': 'maimai TEAM',
   // 数据里写作 “H”ack（全角引号），实际就是 Jack
   'Hack': 'Jack',
@@ -61,6 +60,7 @@ export const COMBINED_DESIGNERS: Record<string, string[]> = {
   '7.3連発華火': ['7.3Hz', '華火職人'],
   '-ZONE-Phoenix': ['サファ太', '小鳥遊さん'],
   'jacK on Phoenix': ['Jack', '小鳥遊さん'],
+  'red phoenix': ['redarrow', '小鳥遊さん'],
 }
 
 /** 归一化为常用名；未收录的原样返回（组合艺名也原样返回，不参与单人偏好统计） */
@@ -87,6 +87,21 @@ export const DESIGNER_NICKNAMES: Record<string, string> = {
   '沙发太': 'サファ太',
   '7.3': '7.3Hz',
   '川哥': '隅田川星人',
+  // 高频谱师的中文外号（用户提供）
+  '哈皮': 'はっぴー',
+  '杰克': 'Jack',
+  '泸溪河': 'Luxizhel',
+  'maistar': 'mai-Star',
+  '小鸟游': '小鳥遊さん',
+  '鸠': '鳩ホルダー',
+  '九鸟': '鳩ホルダー',
+  '谱面100号': '譜面-100号',
+  '企鹅': 'ロシェ@ペンギン',
+  '二爷': 'ニャイン',
+  '二大爷': 'ニャイン',
+  '桃子猫': 'ぴちネコ',
+  '华火职人': '華火職人',
+  '大国奏音': '華火職人',
 }
 
 /**

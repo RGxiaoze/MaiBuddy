@@ -58,6 +58,8 @@ describe('getDesignerSearchHints — 命中提示', () => {
   it('外号命中给出对应关系', () => {
     expect(getDesignerSearchHints('沙发太')).toEqual(['沙发太 → サファ太'])
     expect(getDesignerSearchHints('7.3')).toEqual(['7.3 → 7.3Hz'])
+    expect(getDesignerSearchHints('哈皮')).toEqual(['哈皮 → はっぴー'])
+    expect(getDesignerSearchHints('泸溪河')).toEqual(['泸溪河 → Luxizhel'])
   })
 
   it('常用名命中给出标注', () => {

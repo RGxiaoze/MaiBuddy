@@ -25,9 +25,9 @@ describe('normalizeDesignerName', () => {
     expect(normalizeDesignerName('7.3Hz')).toBe('7.3Hz')
   })
 
-  it('Phoenix 系列归并为 小鳥遊さん', () => {
+  it('Phoenix 归并为 小鳥遊さん（red phoenix 是组合，不参与单人归一）', () => {
     expect(normalizeDesignerName('Phoenix')).toBe('小鳥遊さん')
-    expect(normalizeDesignerName('red phoenix')).toBe('小鳥遊さん')
+    expect(normalizeDesignerName('red phoenix')).toBe('red phoenix')
   })
 
   it('The ALiEN 归并为 隅田川星人', () => {
@@ -73,6 +73,7 @@ describe('formatDesignerName', () => {
     expect(formatDesignerName('7.3連発華火')).toBe('7.3連発華火（7.3Hz + 華火職人）')
     expect(formatDesignerName('-ZONE-Phoenix')).toBe('-ZONE-Phoenix（サファ太 + 小鳥遊さん）')
     expect(formatDesignerName('jacK on Phoenix')).toBe('jacK on Phoenix（Jack + 小鳥遊さん）')
+    expect(formatDesignerName('red phoenix')).toBe('red phoenix（redarrow + 小鳥遊さん）')
   })
 })
 
@@ -91,6 +92,12 @@ describe('designerMatchesToken', () => {
     expect(designerMatchesToken('翠楼屋', '沙发太')).toBe(true)
     expect(designerMatchesToken('7.3GHz', '7.3')).toBe(true)
     expect(designerMatchesToken('The ALiEN', '川哥')).toBe(true)
+    expect(designerMatchesToken('はっぴー', '哈皮')).toBe(true)
+    expect(designerMatchesToken('Luxizhel', '泸溪河')).toBe(true)
+    expect(designerMatchesToken('鳩ホルダー', '九鸟')).toBe(true)
+    expect(designerMatchesToken('ニャイン', '二大爷')).toBe(true)
+    expect(designerMatchesToken('華火職人', '大国奏音')).toBe(true)
+    expect(designerMatchesToken('mai-Star', 'maistar')).toBe(true)
   })
 
   it('外号不串门', () => {
