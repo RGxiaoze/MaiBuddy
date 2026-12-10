@@ -24,24 +24,45 @@ function canonicalKey(name: string): string {
  */
 export const DESIGNER_ALIASES: Record<string, string> = {
   '緑風 犬三郎': 'はっぴー',
-  'Safata.Hz': 'サファ太',
   'Safata.GHz': 'サファ太',
   'safaTAmago': 'サファ太',
+  // 翠楼屋是サファ太的另一个名义（视频《maimai谱师学》Ep.3 口径）
+  '翠楼屋': 'サファ太',
+  // 7.3 系列：主署名是 シチミヘルツ（曲库里 69 个谱面），7.3Hz / 7.3GHz 是变体
+  '7.3Hz': 'シチミヘルツ',
+  '7.3GHz': 'シチミヘルツ',
+  // The ALiEN 是隅田川星人的高难谱马甲
+  'The ALiEN': '隅田川星人',
   'maimai TEAM DX': 'maimai TEAM',
   // 数据里写作 “H”ack（全角引号），实际就是 Jack
   'Hack': 'Jack',
   'Hack underground': 'Jack',
 }
 
-/** 归一化为常用名；未收录的原样返回 */
+/**
+ * 组合艺名 → 成员列表。
+ *
+ * 这类署名看起来像单个谱师，实际是多人合作，展示时展开成「成员 A + 成员 B」。
+ * 注意：`Safata.Hz` 是合作名义，**不是**サファ太的单人别名。
+ */
+export const COMBINED_DESIGNERS: Record<string, string[]> = {
+  'Safata.Hz': ['サファ太', 'シチミヘルツ'],
+  '超七味星人': ['サファ太', '隅田川星人'],
+  '合作だよ': ['ぴちネコ', 'Moon Strix'],
+}
+
+/** 归一化为常用名；未收录的原样返回（组合艺名也原样返回，不参与单人偏好统计） */
 export function normalizeDesignerName(name: string): string {
   const trimmed = (name ?? '').trim()
   return DESIGNER_ALIASES[canonicalKey(trimmed)] ?? trimmed
 }
 
-/** 展示用：有别名时显示「常用名（原名）」，否则原样 */
+/** 展示用：组合艺名展开成员；有单人别名时显示「常用名（原名）」；否则原样 */
 export function formatDesignerName(name: string): string {
   const trimmed = (name ?? '').trim()
-  const primary = DESIGNER_ALIASES[canonicalKey(trimmed)]
+  const key = canonicalKey(trimmed)
+  const members = COMBINED_DESIGNERS[key]
+  if (members) return `${trimmed}（${members.join(' + ')}）`
+  const primary = DESIGNER_ALIASES[key]
   return primary ? `${primary}（${trimmed}）` : trimmed
 }

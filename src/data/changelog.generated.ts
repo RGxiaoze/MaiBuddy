@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "1c477a9",
+        "type": "feat",
+        "message": "搜索字段限定——谱师条件与难度筛选绑定同一谱面",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "089a932",
         "type": "fix",
         "message": "全站剔除宴会場谱面的统计数据",

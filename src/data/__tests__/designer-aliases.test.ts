@@ -12,8 +12,23 @@ describe('normalizeDesignerName', () => {
   })
 
   it('サファ太的各写法归并', () => {
-    expect(normalizeDesignerName('Safata.Hz')).toBe('サファ太')
+    expect(normalizeDesignerName('Safata.GHz')).toBe('サファ太')
     expect(normalizeDesignerName('safaTAmago')).toBe('サファ太')
+    expect(normalizeDesignerName('翠楼屋')).toBe('サファ太')
+  })
+
+  it('7.3 系列归并为 シチミヘルツ', () => {
+    expect(normalizeDesignerName('7.3Hz')).toBe('シチミヘルツ')
+    expect(normalizeDesignerName('7.3GHz')).toBe('シチミヘルツ')
+  })
+
+  it('The ALiEN 归并为 隅田川星人', () => {
+    expect(normalizeDesignerName('The ALiEN')).toBe('隅田川星人')
+  })
+
+  it('组合艺名不参与单人归一（Safata.Hz 是合作名义）', () => {
+    expect(normalizeDesignerName('Safata.Hz')).toBe('Safata.Hz')
+    expect(normalizeDesignerName('超七味星人')).toBe('超七味星人')
   })
 
   it('未收录的名字原样返回', () => {
@@ -40,5 +55,11 @@ describe('formatDesignerName', () => {
 
   it('无别名时原样显示', () => {
     expect(formatDesignerName('ぴちネコ')).toBe('ぴちネコ')
+  })
+
+  it('组合艺名展开成员', () => {
+    expect(formatDesignerName('Safata.Hz')).toBe('Safata.Hz（サファ太 + シチミヘルツ）')
+    expect(formatDesignerName('超七味星人')).toBe('超七味星人（サファ太 + 隅田川星人）')
+    expect(formatDesignerName('合作だよ')).toBe('合作だよ（ぴちネコ + Moon Strix）')
   })
 })
