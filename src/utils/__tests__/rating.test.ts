@@ -372,25 +372,27 @@ describe('computePushSuggestions', () => {
   it('filters non-B50 charts outside stretch zone (B1+0.2)', () => {
     // Fill B35 with 13.8 charts → B1 = 13.8，硬上限 14.0
     const { songs, scores } = fillPool(1, 35, false, 13.8, 97.0)
+    // 用 9001+ 的虚构 id：101/102 这类真实 id 可能出现在 level-jump-charts 名单里，
+    // 会被跳级降权转去填充段，让本用例变成在测别的东西
     // Below zone: 11.0 (< mode−1.0) → excluded
-    const sLow = makeSong({ id: 101, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 11.0 })] } })
-    songs.set(101, sLow)
-    scores.push(makeScore({ songId: 101, levelIndex: 3, levelValue: 11.0, achievements: 97.0 }))
+    const sLow = makeSong({ id: 9001, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 11.0 })] } })
+    songs.set(9001, sLow)
+    scores.push(makeScore({ songId: 9001, levelIndex: 3, levelValue: 11.0, achievements: 97.0 }))
     // Inside zone: 14.0 (正好等于上限) → suggested
-    const sIn = makeSong({ id: 102, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 14.0 })] } })
-    songs.set(102, sIn)
-    scores.push(makeScore({ songId: 102, levelIndex: 3, levelValue: 14.0, achievements: 90.0 }))
+    const sIn = makeSong({ id: 9002, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 14.0 })] } })
+    songs.set(9002, sIn)
+    scores.push(makeScore({ songId: 9002, levelIndex: 3, levelValue: 14.0, achievements: 90.0 }))
     // Above zone: 14.8 (> 14.3) → excluded
     // 达成率刻意压低，确保它进不了 B50（否则会走「池内提升」分支而被合法推荐）
-    const sHigh = makeSong({ id: 103, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 14.8 })] } })
-    songs.set(103, sHigh)
-    scores.push(makeScore({ songId: 103, levelIndex: 3, levelValue: 14.8, achievements: 85.0 }))
+    const sHigh = makeSong({ id: 9003, isNew: false, difficulties: { standard: [], dx: [makeDiff({ levelValue: 14.8 })] } })
+    songs.set(9003, sHigh)
+    scores.push(makeScore({ songId: 9003, levelIndex: 3, levelValue: 14.8, achievements: 85.0 }))
 
     const b50 = computeB50(scores, songs)
     const sug = computePushSuggestions(b50, songs, { allScores: scores }).suggestions
-    expect(sug.find(s => s.songId === 101)).toBeUndefined()  // below zone
-    expect(sug.find(s => s.songId === 102)).toBeDefined()     // in zone
-    expect(sug.find(s => s.songId === 103)).toBeUndefined()   // above zone
+    expect(sug.find(s => s.songId === 9001)).toBeUndefined()  // below zone
+    expect(sug.find(s => s.songId === 9002)).toBeDefined()     // in zone
+    expect(sug.find(s => s.songId === 9003)).toBeUndefined()   // above zone
   })
 
   it('works with DF data (no allScores) — all estimates', () => {
