@@ -3,7 +3,7 @@
 // ============================================================
 
 import { describe, it, expect } from 'vitest'
-import { computeRating, AP_RATING_BONUS_ENABLED } from '@/utils/rating'
+import { computeRating, minAchievementForRating, AP_RATING_BONUS_ENABLED } from '@/utils/rating'
 import { computeB50, computeTheoreticalMaxRating, computeTheoreticalMaxBoth } from '@/utils/b50'
 import { applyLevelQuota, computePushSuggestions, computeRecommendCaps, isSimpleChart } from '@/utils/pushSuggestions'
 import type { PushSuggestion } from '@/utils/pushSuggestions'
@@ -597,5 +597,40 @@ describe('computePushSuggestions', () => {
     it('候选不足上限时全部返回', () => {
       expect(applyLevelQuota([mk(13.8, 1), mk(13.9, 1)], 35, 13.8)).toHaveLength(2)
     })
+  })
+})
+
+// ---- minAchievementForRating ----
+
+describe('minAchievementForRating', () => {
+  /** 暴力网格：0.01 步长扫出最小达成率，作为反解函数的参照 */
+  const brute = (lv: number, target: number): number | null => {
+    for (let i = 0; i <= 10050; i++) {
+      const ach = i / 100
+      if (computeRating(lv, ach) >= target) return ach
+    }
+    return null
+  }
+
+  it('反解出的达成率与暴力网格一致', () => {
+    const cases: Array<[number, number]> = [
+      [14.0, computeRating(14.0, 99.0)],
+      [13.7, computeRating(13.7, 98.5)],
+      [12.4, computeRating(12.4, 97.0)],
+    ]
+    for (const [lv, target] of cases) {
+      const expected = brute(lv, target)
+      expect(expected).not.toBeNull()
+      expect(minAchievementForRating(lv, target)).toBeCloseTo(expected!, 2)
+    }
+  })
+
+  it('100.5% 仍够不到目标时返回 null', () => {
+    expect(minAchievementForRating(13.0, 99999)).toBeNull()
+  })
+
+  it('定数或目标非法时返回 null', () => {
+    expect(minAchievementForRating(0, 1000)).toBeNull()
+    expect(minAchievementForRating(13.0, 0)).toBeNull()
   })
 })

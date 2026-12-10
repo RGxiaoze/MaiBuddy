@@ -295,3 +295,58 @@ describe('收益计算：目标不高于当前成绩时不得计分', () => {
     expect(hit!.gains[2].ratingGain).toBeGreaterThan(0)
   })
 })
+
+// ---- 填充段：池子不满时补位 ----
+
+describe('填充段', () => {
+  /** 造 isNew 谱面（B15 池） */
+  function newSong(id: number, lv: number): Song {
+    return { ...song(id, lv), isNew: true } as Song
+  }
+
+  /** 手工拼一个 B50Result（best15 需按 dxRating 降序，最后一位是地板） */
+  function b50Of(best35: B50Entry[], best15: B50Entry[]): B50Result {
+    const t35 = best35.reduce((s, e) => s + e.dxRating, 0)
+    const t15 = best15.reduce((s, e) => s + e.dxRating, 0)
+    return { best35, best15, best35Total: t35, best15Total: t15, totalRating: t35 + t15 }
+  }
+
+  it('B15 只剩高定数时，按收益从低到高补 14.6 → 15.0，目标不低于 97%', () => {
+    const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 13.0, 100.0))
+    const best15 = [
+      entry(100, 14.9, 100.0), entry(101, 14.8, 100.0), entry(102, 14.7, 98.0),
+      entry(103, 14.2, 96.0), entry(104, 14.0, 95.0),
+    ]
+    const songs = new Map<number, Song>()
+    const scores: ScoreRecord[] = []
+    // 高定数样本：让「15.0 的可达目标」有数据支撑（否则会退回回归/分段目标）
+    for (let i = 0; i < 6; i++) {
+      const id = 700 + i
+      songs.set(id, newSong(id, 14.8))
+      scores.push(score(id, 14.8, 99.0))
+    }
+    songs.set(500, newSong(500, 14.6))
+    songs.set(501, newSong(501, 15.0))
+
+    const res = computePushSuggestions(b50Of(best35, best15), songs, { allScores: scores })
+    const fill = res.suggestions.filter((s) => s.fill)
+    const i46 = fill.findIndex((s) => s.levelValue === 14.6)
+    const i15 = fill.findIndex((s) => s.levelValue === 15.0)
+
+    expect(i46).toBeGreaterThanOrEqual(0)
+    expect(i15).toBeGreaterThan(i46)
+    expect(fill.every((s) => s.gains[0].targetAch >= 97)).toBe(true)
+    // 已在 B50 池内的谱面不进填充段
+    expect(fill.some((s) => s.songId >= 100 && s.songId <= 104)).toBe(false)
+  })
+
+  it('池子窄的新手：超过 max(池内最高+0.3, 众数+0.9) 的谱不补', () => {
+    const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 12.4, 100.0))
+    const best15 = [entry(100, 12.4, 100.0), entry(101, 12.4, 98.0)]
+    const songs = new Map<number, Song>()
+    songs.set(501, newSong(501, 15.0))
+
+    const res = computePushSuggestions(b50Of(best35, best15), songs)
+    expect(res.suggestions.filter((s) => s.fill)).toHaveLength(0)
+  })
+})

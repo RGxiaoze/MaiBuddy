@@ -34,12 +34,14 @@ function bestTargetProgress(s: PushSuggestion): { current: number; target: numbe
   return { current: s.currentAchievements, target: bestGain.targetAch }
 }
 
-function PushGroup({ title, items, tagColor, defaultVisible }: {
+function PushGroup({ title, items, tagColor, defaultVisible, preserveOrder = false }: {
   title: string
   items: Array<{ s: PushSuggestion; maxGain: number }>
   tagColor: string
   /** 默认展开的条数，其余折叠在「展开全部」里 */
   defaultVisible: number
+  /** 保持算法给出的顺序（填充段按「进池成本」排序，不能按水分重排） */
+  preserveOrder?: boolean
 }) {
   const [showChallenging, setShowChallenging] = useState(false)
   const [showAll, setShowAll] = useState(false)
@@ -55,8 +57,8 @@ function PushGroup({ title, items, tagColor, defaultVisible }: {
   // 有明显水分的直接展示，没水分的折叠——玩家一眼看到的是「好啃的」
   const strong = sorted.filter(i => (i.s.fitDelta ?? 0) <= -WATER_TAG_MIN)
   const weak = sorted.filter(i => (i.s.fitDelta ?? 0) > -WATER_TAG_MIN)
-  const mainList = strong.length > 0 ? strong : weak
-  const foldedList = strong.length > 0 ? weak : []
+  const mainList = preserveOrder ? items : (strong.length > 0 ? strong : weak)
+  const foldedList = preserveOrder ? [] : (strong.length > 0 ? weak : [])
 
   const renderCard = ({ s, maxGain }: { s: PushSuggestion; maxGain: number }) => (
     <RecommendCard
@@ -66,7 +68,8 @@ function PushGroup({ title, items, tagColor, defaultVisible }: {
       levelIndex={s.levelIndex}
       levelValue={s.levelValue}
       gain={maxGain}
-      progress={bestTargetProgress(s)}
+      progress={s.fill ? undefined : bestTargetProgress(s)}
+      reason={s.fill ? `打到 ${s.gains[0].targetAch}% 可挤进池子` : undefined}
       tag={s.pool === 'b35' ? 'B35 池' : 'B15 池'}
       tagColor={tagColor}
       fitDelta={s.fitDelta}
@@ -130,9 +133,11 @@ export default function PushTab({ items, newVersion }: {
     )
   }
 
-  // 核心档与备选档分开：备选是「目标更激进」的那批，单独放在末尾
-  const core = items.filter(i => (i.s.tier ?? 1) === 1)
-  const extended = items.filter(i => (i.s.tier ?? 1) > 1)
+  // 核心档与备选档分开：备选是「目标更激进」的那批，单独放在末尾；
+  // 填充段是「能吃分但收益有限」的高定数/难谱，独立成组并保持算法给出的顺序
+  const core = items.filter(i => (i.s.tier ?? 1) === 1 && !i.s.fill)
+  const extended = items.filter(i => (i.s.tier ?? 1) > 1 && !i.s.fill)
+  const fills = items.filter(i => i.s.fill)
   const b15 = core.filter(i => i.s.pool !== 'b35')
   const b35 = core.filter(i => i.s.pool === 'b35')
 
@@ -164,6 +169,15 @@ export default function PushTab({ items, newVersion }: {
 
       {poolFilter !== 'b35' && <PushGroup title="B15 池（新版本）" items={b15} tagColor="#B8A0E8" defaultVisible={5} />}
       {poolFilter !== 'b15' && <PushGroup title="B35 池（旧版本）" items={b35} tagColor="#5BA4CF" defaultVisible={10} />}
+      {fills.length > 0 && (
+        <PushGroup
+          title="更多困难/低收益谱面"
+          items={fills}
+          tagColor="#94A3B8"
+          defaultVisible={5}
+          preserveOrder
+        />
+      )}
       {extended.length > 0 && (
         <PushGroup
           title="更多备选（目标更激进）"

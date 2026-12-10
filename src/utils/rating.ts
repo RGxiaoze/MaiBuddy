@@ -88,3 +88,35 @@ export function computeRating(levelValue: number, achievements: number, fcType?:
 
   return rating
 }
+
+/**
+ * 反解「达到目标 rating 所需的最低达成率」。
+ *
+ * 用于推分填充段：判断一首谱要打到多少才能挤进池子（替换地板）。
+ * rating 对达成率单调不减（系数按档位提高、达成率线性放大），
+ * 因此在 [0, 100.5] 上二分，结果向上取整到 0.01，再回退到真正的最小值。
+ *
+ * @param levelValue - 谱面定数
+ * @param targetRating - 目标 rating（通常取「池地板 + 1」，即严格挤进池子）
+ * @returns 达成率（0.01 精度）；100.5% 仍达不到目标时返回 null
+ */
+export function minAchievementForRating(levelValue: number, targetRating: number): number | null {
+  if (levelValue <= 0 || targetRating <= 0) return null
+  if (computeRating(levelValue, MAX_ACHIEVEMENTS) < targetRating) return null
+
+  let lo = 0
+  let hi = MAX_ACHIEVEMENTS
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2
+    if (computeRating(levelValue, mid) >= targetRating) hi = mid
+    else lo = mid
+  }
+
+  // 向上取整到 0.01（达成率只有两位小数），再回退到真正满足目标的最小值
+  let ach = Math.ceil(hi * 100) / 100
+  if (computeRating(levelValue, ach) < targetRating) ach = Math.round((ach + 0.01) * 100) / 100
+  while (ach > 0.01 && computeRating(levelValue, Math.round((ach - 0.01) * 100) / 100) >= targetRating) {
+    ach = Math.round((ach - 0.01) * 100) / 100
+  }
+  return ach
+}

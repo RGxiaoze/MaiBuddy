@@ -251,6 +251,17 @@ export const SIMPLE_FIT_DIFF_GAP = 0.3
 /** 破顶谱的目标达成率封顶（鸟） */
 export const SIMPLE_TARGET_FLOOR = 100.0
 
+// ---- 推分填充段（核心推荐填不满名额时补位） ----
+
+/** 填充段目标达成率下限：S+（与 SKIP_LOW_ACH 同口径），低于它的推荐按垃圾分处理 */
+export const FILL_MIN_ACH = 97
+/** 填充段定数上限的第二道保险：跟随池内最高谱 + 此值 */
+export const FILL_LEVEL_ABOVE_POOL = 0.3
+/** 填充段定数上限的兜底：众数 + 此值（池内只剩一两条时上限不至于过窄） */
+export const FILL_LEVEL_ABOVE_MODE = 0.9
+/** 填充段：进池门槛允许超出个人可达目标的余量（percent） */
+export const FILL_TARGET_TOLERANCE = 0.3
+
 /**
  * 预测玩家水平时的有效成绩下限。
  *

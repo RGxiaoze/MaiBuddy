@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "f8b7bb6",
+        "type": "feat",
+        "message": "新增谱师外号 happy 并让外号查表大小写不敏感",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "877f758",
         "type": "fix",
         "message": "详情页默认难度误选 BASIC，并支持点击难度徽章直达对应难度",
