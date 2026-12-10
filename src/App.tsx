@@ -19,6 +19,7 @@ const SongDetail = lazy(() => import('@/pages/SongDetail'))
 const PlayerInfo = lazy(() => import('@/pages/PlayerInfo'))
 const DimensionAnalysis = lazy(() => import('@/pages/DimensionAnalysis'))
 const Recommend = lazy(() => import('@/pages/Recommend'))
+const RateRank = lazy(() => import('@/pages/RateRank'))
 const Guide = lazy(() => import('@/pages/Guide'))
 const Changelog = lazy(() => import('@/pages/Changelog'))
 const Docs = lazy(() => import('@/pages/Docs'))
@@ -56,6 +57,7 @@ export default function App() {
             <Route path="/analysis" element={<Suspense fallback={<PageLoader />}><ErrorBoundary title="五维分析页面渲染出错"><DimensionAnalysis /></ErrorBoundary></Suspense>} />
           )}
           <Route path="/recommend" element={<Suspense fallback={<PageLoader />}><ErrorBoundary title="推荐页面渲染出错"><Recommend /></ErrorBoundary></Suspense>} />
+          <Route path="/rank" element={<Suspense fallback={<PageLoader />}><ErrorBoundary title="达成率排行页面渲染出错"><RateRank /></ErrorBoundary></Suspense>} />
           <Route path="/guide" element={<Suspense fallback={<PageLoader />}><Guide /></Suspense>} />
           <Route path="/changelog" element={<Suspense fallback={<PageLoader />}><Changelog /></Suspense>} />
           <Route path="/docs" element={<Suspense fallback={<PageLoader />}><Docs /></Suspense>} />

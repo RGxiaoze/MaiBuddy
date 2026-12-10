@@ -195,8 +195,8 @@ export default function RateDistribution({
           fitDiffAvgRate={fitDiffAvg?.sssPlusRate}
           fitDiffCount={fitDiffAvg?.chartCount}
           fitDiffValue={chartStats.fitDiff}
-          rank={currentDiff ? getRateRank(currentDiff.levelValue, 'sssPlus', chartStats.sssPlusRate) : null}
-          onRankClick={currentDiff ? () => onRankClick({ metric: 'sssPlus', levelValue: currentDiff.levelValue, rate: chartStats.sssPlusRate }) : undefined}
+          rank={currentDiff ? getRateRank(currentDiff.levelValue, 'sssp', chartStats.sssPlusRate) : null}
+          onRankClick={currentDiff ? () => onRankClick({ metric: 'sssp', levelValue: currentDiff.levelValue, rate: chartStats.sssPlusRate }) : undefined}
         />
 
         {/* AP Rate */}

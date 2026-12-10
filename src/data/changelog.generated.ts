@@ -16,10 +16,360 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "date": "2026-12-08",
+    "commits": [
+      {
+        "hash": "3a31e3c",
+        "type": "feat",
+        "message": "锚点筛选改为五指标硬约束",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "546af1a",
+        "type": "fix",
+        "message": "曲库逐首容错，单首数据畸形不再导致整库加载失败",
+        "label": "修复",
+        "color": "amber"
+      }
+    ]
+  },
+  {
+    "date": "2026-12-02",
+    "commits": [
+      {
+        "hash": "7752e15",
+        "type": "feat",
+        "message": "新增锚点候选筛选脚本与 awmc 相关性验证报告",
+        "label": "新功能",
+        "color": "green"
+      }
+    ]
+  },
+  {
+    "date": "2026-12-01",
+    "commits": [
+      {
+        "hash": "2848262",
+        "type": "feat",
+        "message": "统计页版本维度增加难度二级筛选",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "6f189da",
+        "type": "fix",
+        "message": "σ 分档文案统一为个人差口径",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "055dcf3",
+        "type": "feat",
+        "message": "弹窗与 Toast 加入进入动画，并修正进入页面时的滚动位置",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "72d0346",
+        "type": "feat",
+        "message": "实装日期按谱面类型取，返回列表保住浏览位置，翻页支持输入跳转",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "1fec76a",
+        "type": "feat",
+        "message": "σ 分级改动补上实现文件",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "660c2d7",
+        "type": "feat",
+        "message": "σ 分级改为按定数档设阈值，替换掉失效的全局阈值",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "3868cce",
+        "type": "feat",
+        "message": "取消 SSS 拟合的定数门槛，低定数谱面也给出数值",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "4b52a86",
+        "type": "fix",
+        "message": "统一实装年校正的说法，并为 SSS 档空值补上原因提示",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "89d14cd",
+        "type": "fix",
+        "message": "补上拆分时遗漏的新组件文件",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "a9ab1e8",
+        "type": "fix",
+        "message": "统一拟合定数的偏离着色，上方一行与分档表格共用同一规则",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "71cd961",
+        "type": "fix",
+        "message": "拟合定数按偏离着色，统计页列表不再受检索页筛选影响",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "f28528c",
+        "type": "feat",
+        "message": "达成等级筛选补上星数子类（1★–5★）",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "7e115ae",
+        "type": "fix",
+        "message": "SSS 档改用彩虹着色，避免银色白底不可读",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "67c5719",
+        "type": "feat",
+        "message": "各档拟合定数的达成梯度按评级色着色",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "2cde630",
+        "type": "feat",
+        "message": "三率排名可点开查看同档完整榜单",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "7940889",
+        "type": "fix",
+        "message": "补上 2025 年的定数校正，并修正版本年份映射整体滞后一年",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "967f7ed",
+        "type": "fix",
+        "message": "B50 折叠在移动端只显示一行，不再留空白格",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "51a22bf",
+        "type": "fix",
+        "message": "提升次要文字对比度至无障碍标准，最小字号提到 12px",
+        "label": "修复",
+        "color": "amber"
+      }
+    ]
+  },
+  {
+    "date": "2026-11-30",
+    "commits": [
+      {
+        "hash": "b245190",
+        "type": "fix",
+        "message": "支持开发与项目地址按钮失效",
+        "label": "修复",
+        "color": "amber"
+      }
+    ]
+  },
+  {
+    "date": "2026-11-26",
+    "commits": [
+      {
+        "hash": "a346cfe",
+        "type": "feat",
+        "message": "分档表格只留拟合定数与可信度，AP/AP+ 改为展示并标注",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "8e4e1b0",
+        "type": "feat",
+        "message": "谱面详情新增各档拟合定数表",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "8cf9eb3",
+        "type": "feat",
+        "message": "统计聚合保留七档累计率",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "389c82c",
+        "type": "fix",
+        "message": "定数变迁图表改用 esm 入口，修运行时崩溃",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "d1d61fa",
+        "type": "feat",
+        "message": "生成定数变迁数据（2541 个谱面有变更）",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "40ec5dd",
+        "type": "feat",
+        "message": "谱面详情展示定数变更徽章与折线图",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "cd52eee",
+        "type": "fix",
+        "message": "charts/ 忽略规则误伤 src/components/charts/",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "ba0dab2",
+        "type": "feat",
+        "message": "新增定数变迁数据的生成脚本",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "94a3ac4",
+        "type": "fix",
+        "message": "新曲实装年缺失导致拟合定数校正静默失效",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "26ab945",
+        "type": "feat",
+        "message": "官标与拟合定数可同时筛选",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "379a23e",
+        "type": "fix",
+        "message": "别名到货后检索结果不刷新",
+        "label": "修复",
+        "color": "amber"
+      }
+    ]
+  },
+  {
+    "date": "2026-11-25",
+    "commits": [
+      {
+        "hash": "c568128",
+        "type": "fix",
+        "message": "别名搜索在线上失效 —— 生产环境没有代理",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "bd53b39",
+        "type": "fix",
+        "message": "移除推荐卡上的「该档均」",
+        "label": "修复",
+        "color": "amber"
+      }
+    ]
+  },
+  {
+    "date": "2026-11-13",
+    "commits": [
+      {
+        "hash": "dfad22a",
+        "type": "fix",
+        "message": "定数按需显示，降低检索列表密度",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "45d155e",
+        "type": "fix",
+        "message": "推荐页改用真正的 B50 明细",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "6180d6d",
+        "type": "fix",
+        "message": "侧栏按数据源分别显示本地与在线 Rating",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "6dc3400",
+        "type": "fix",
+        "message": "明示在线查分的数据来源",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "7c1ea44",
+        "type": "fix",
+        "message": "拟合定数上限改为数据驱动，区间填反时给出提示",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "13a43f2",
+        "type": "fix",
+        "message": "曲目列表显示实际定数",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "ec06410",
+        "type": "fix",
+        "message": "查分失败改为可读文案",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "4c2f400",
+        "type": "fix",
+        "message": "侧边栏区分本地与在线 Rating",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "4a5692c",
+        "type": "fix",
+        "message": "我的成绩列表按难度排序",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "87265b7",
+        "type": "fix",
+        "message": "收紧 OAuth 代理来源白名单并禁用文档原始 HTML",
+        "label": "修复",
+        "color": "amber"
+      }
+    ]
+  },
+  {
     "date": "2026-11-12",
     "commits": [
       {
-        "hash": "b21e6c5",
+        "hash": "060fe82",
         "type": "feat",
         "message": "推荐标签改为带符号的拟合差值，阈值收到 0.2",
         "label": "新功能",

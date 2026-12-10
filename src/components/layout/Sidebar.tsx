@@ -4,7 +4,7 @@
 
 import { useState } from 'react'
 import { NavLink, Link } from 'react-router'
-import { Music, User, BarChart3, BookOpen, ClipboardList, Sparkles } from 'lucide-react'
+import { Music, User, BarChart3, BookOpen, ClipboardList, Sparkles, Trophy } from 'lucide-react'
 import { ENABLE_DIMENSION_ANALYSIS } from '@/config/features'
 import { REPO_URL } from '@/config/links'
 import UserInfoCard from './UserInfoCard'
@@ -13,6 +13,7 @@ const links = [
   { to: '/songs',    label: '曲目检索',   Icon: Music },
   { to: '/player',   label: '成绩统计',   Icon: User },
   { to: '/recommend', label: '推荐',      Icon: Sparkles },
+  { to: '/rank',      label: '达成率排行', Icon: Trophy },
   ...(ENABLE_DIMENSION_ANALYSIS
     ? [{ to: '/analysis', label: '五维分析', Icon: BarChart3 }]
     : []),

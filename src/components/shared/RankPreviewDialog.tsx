@@ -12,9 +12,13 @@ import { LEVEL_INDEX_MAP } from '@/data/constants'
 import type { LevelIndex } from '@/types'
 
 const METRIC_LABEL: Record<RateMetric, string> = {
+  ss: 'SS',
+  ssp: 'SS+',
   sss: 'SSS',
-  sssPlus: 'SSS+',
+  sssp: 'SSS+',
+  fc: 'FC',
   ap: 'AP',
+  app: 'AP+',
 }
 
 interface RankPreviewDialogProps {
@@ -98,6 +102,22 @@ export default function RankPreviewDialog({ open, onClose, levelValue, metric, c
               </button>
             )
           })}
+        </div>
+
+        <div className="px-4 py-2.5 border-t border-border/60 shrink-0">
+          <button
+            onClick={() => {
+              if (currentIndex < 0) return
+              const cur = entries[currentIndex]
+              navigate(`/rank?dim=official&lv=${levelValue}&metric=${metric}&highlight=${cur.songId}-${cur.levelIndex}`)
+              onClose()
+            }}
+            disabled={currentIndex < 0}
+            className="w-full py-2 rounded-md text-xs font-medium border border-accent/40 bg-accent/5 text-accent
+                       hover:bg-accent/15 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            查看完整排行
+          </button>
         </div>
       </div>
     </div>

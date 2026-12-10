@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeSssFitDiff, computeRateRank, SSS_FIT_SLOPE, hasSampleCount, getStdevLevel, STDEV_LEVELS } from '../statsService'
+import { computeSssFitDiff, computeRateRank, buildRateBuckets, SSS_FIT_SLOPE, hasSampleCount, getStdevLevel, STDEV_LEVELS } from '../statsService'
 import type { ChartStatSummary, FitDiffAvg } from '../statsService'
 
 function makeStat(overrides: Partial<ChartStatSummary> = {}): ChartStatSummary {
@@ -109,5 +109,58 @@ describe('hasSampleCount', () => {
 
   it('空 charts 返回 false（无法判定）', () => {
     expect(hasSampleCount({ charts: {}, diff_data: {} } as unknown as Parameters<typeof hasSampleCount>[0])).toBe(false)
+  })
+})
+
+describe('buildRateBuckets — 七档榜单分桶', () => {
+  // dist 共 14 桶：[10]=≥99(SS) [11]=≥99.5(SS+) [12]=≥100(SSS) [13]=≥100.5(SSS+)
+  // fc_dist 共 5 桶：[0]未FC [1]FC [2]FC+ [3]AP [4]AP+
+  const chart = (songId: number, key: number, dist: number[], fcDist: number[]) =>
+    ({ songId, levelIndex: 3, key, dist, fc_dist: fcDist })
+
+  it('按 key 分桶，不同 key 互不影响', () => {
+    const buckets = buildRateBuckets([
+      chart(1, 12, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 50, 0], [0, 10, 0, 10, 0]),
+      chart(2, 13, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0, 50, 0], [0, 10, 0, 10, 0]),
+    ])
+    expect(buckets.get(12)?.sss).toHaveLength(1)
+    expect(buckets.get(13)?.sss).toHaveLength(1)
+  })
+
+  it('dist 与 fc_dist 都有值时，七档齐全', () => {
+    const buckets = buildRateBuckets([
+      chart(1, 12, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 10, 50, 30], [0, 10, 10, 50, 30]),
+    ])
+    const b = buckets.get(12)!
+    for (const metric of ['ss', 'ssp', 'sss', 'sssp', 'fc', 'ap', 'app'] as const) {
+      expect(b[metric]).toHaveLength(1)
+    }
+  })
+
+  it('每档按 rate 降序排列', () => {
+    // 两条都要以 100 为分母：songId 1 的 SSS 率为 1.0，songId 2 为 0.1
+    const buckets = buildRateBuckets([
+      chart(1, 12, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 90, 10], [0, 0, 0, 0, 0]),
+      chart(2, 12, [90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 0], [0, 0, 0, 0, 0]),
+    ])
+    const sss = buckets.get(12)!.sss
+    expect(sss[0].songId).toBe(1)
+    expect(sss[0].rate).toBeGreaterThan(sss[1].rate)
+  })
+
+  it('dist 全 0 时不写入达成率相关档位', () => {
+    const buckets = buildRateBuckets([
+      chart(1, 12, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 10, 0, 10, 0]),
+    ])
+    const b = buckets.get(12)!
+    expect(b.sss).toHaveLength(0)
+    expect(b.ap).toHaveLength(1)
+  })
+
+  it('dist 与 fc_dist 全 0 的谱面被跳过', () => {
+    const buckets = buildRateBuckets([
+      chart(1, 12, [], []),
+    ])
+    expect(buckets.get(12)).toBeUndefined()
   })
 })

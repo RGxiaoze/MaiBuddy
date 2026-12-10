@@ -173,7 +173,7 @@ export function computeSssFitDiff(
 
 // ---- 同定数档内排名 ----
 
-export type RateMetric = 'sss' | 'sssPlus' | 'ap'
+export type RateMetric = 'ss' | 'ssp' | 'sss' | 'sssp' | 'fc' | 'ap' | 'app'
 
 /** 榜单条目：只保留定位所需的最小字段，曲名在 UI 层按 songId 查 */
 export interface RankEntry {
@@ -182,14 +182,73 @@ export interface RankEntry {
   rate: number
 }
 
-/** 该档所有谱面的三率（已按 rate 降序排序） */
-interface LevelRateBucket {
+/** 单个档位下，七档指标的达成率榜（各自按 rate 降序） */
+export interface LevelRateBucket {
+  ss: RankEntry[]
+  ssp: RankEntry[]
   sss: RankEntry[]
-  sssPlus: RankEntry[]
+  sssp: RankEntry[]
+  fc: RankEntry[]
   ap: RankEntry[]
+  app: RankEntry[]
+}
+
+/** buildRateBuckets 的输入：一个谱面的定位信息 + 两条分布 */
+export interface RateChartInput<K> {
+  key: K
+  songId: number
+  levelIndex: number
+  dist: readonly number[]
+  fc_dist: readonly number[]
+}
+
+/**
+ * 把谱面按 key 分到七档达成率榜里。
+ *
+ * 口径与 `buildChartStats` 的现有三项保持一致，便于详情页用同一个 rate 定位：
+ * - ss / ssp / sss / sssp 取 dist 的单桶（99~99.5 / 99.5~100 / 100~100.5 / ≥100.5）
+ * - fc / ap 取「及以上」累计（与 tierRates 一致），app 取 AP+ 单桶
+ * 两条分布各自为空时对应的档位不写入条目，避免一堆 0 值占榜。
+ */
+export function buildRateBuckets<K>(charts: ReadonlyArray<RateChartInput<K>>): Map<K, LevelRateBucket> {
+  const buckets = new Map<K, LevelRateBucket>()
+  for (const c of charts) {
+    const distTotal = c.dist.reduce((s, v) => s + (v || 0), 0)
+    const fcTotal = c.fc_dist.reduce((s, v) => s + (v || 0), 0)
+    if (distTotal <= 0 && fcTotal <= 0) continue
+
+    let bucket = buckets.get(c.key)
+    if (!bucket) {
+      bucket = { ss: [], ssp: [], sss: [], sssp: [], fc: [], ap: [], app: [] }
+      buckets.set(c.key, bucket)
+    }
+
+    const make = (rate: number): RankEntry => ({ songId: c.songId, levelIndex: c.levelIndex, rate })
+    if (distTotal > 0) {
+      const d = (i: number) => c.dist[i] || 0
+      bucket.ss.push(make(d(10) / distTotal))
+      bucket.ssp.push(make(d(11) / distTotal))
+      bucket.sss.push(make(d(12) / distTotal))
+      bucket.sssp.push(make(d(13) / distTotal))
+    }
+    if (fcTotal > 0) {
+      const f = (i: number) => c.fc_dist[i] || 0
+      bucket.fc.push(make((f(1) + f(2) + f(3) + f(4)) / fcTotal))
+      bucket.ap.push(make((f(3) + f(4)) / fcTotal))
+      bucket.app.push(make(f(4) / fcTotal))
+    }
+  }
+
+  const METRICS: RateMetric[] = ['ss', 'ssp', 'sss', 'sssp', 'fc', 'ap', 'app']
+  for (const bucket of buckets.values()) {
+    for (const metric of METRICS) bucket[metric].sort((a, b) => b.rate - a.rate)
+  }
+  return buckets
 }
 
 let _officialLevelRates: Map<number, LevelRateBucket> | null = null
+/** 同级（'12+' 等字符串）维度的达成率榜 */
+let _levelRates: Map<string, LevelRateBucket> | null = null
 
 /** 少于该样本数不显示排名，避免「2 首中第 1」的误导 */
 const MIN_RANK_SAMPLES = 3
@@ -236,6 +295,23 @@ export function getRateRank(
 export function getRateRankList(officialLevelValue: number, metric: RateMetric): RankEntry[] | null {
   if (!_officialLevelRates) return null
   const bucket = _officialLevelRates.get(Math.round(officialLevelValue * 10) / 10)
+  if (!bucket) return null
+  const list = bucket[metric]
+  return list.length >= MIN_RANK_SAMPLES ? list : null
+}
+
+/** 同级（'12+' 等）维度的单谱名次 */
+export function getRateRankByLevel(level: string, metric: RateMetric, value: number): { rank: number; total: number } | null {
+  if (!_levelRates) return null
+  const bucket = _levelRates.get(level)
+  if (!bucket) return null
+  return computeRateRank(bucket[metric], value)
+}
+
+/** 同级维度的完整榜单 */
+export function getRateRankListByLevel(level: string, metric: RateMetric): RankEntry[] | null {
+  if (!_levelRates) return null
+  const bucket = _levelRates.get(level)
   if (!bucket) return null
   const list = bucket[metric]
   return list.length >= MIN_RANK_SAMPLES ? list : null
@@ -337,6 +413,7 @@ export async function loadStats(officialLevelMap?: Map<string, number>): Promise
       _chartStats = buildChartStats(data)
       _levelAvgs = buildLevelAvgs(data)
       _fitDiffAvgs = buildFitDiffAvgs(data)
+      _levelRates = buildLevelRates(data)
       _builtWithYearMap = _songYearMap !== null
       if (officialLevelMap && officialLevelMap.size > 0) {
         _officialLevelAvgs = buildOfficialLevelAvgs(data, officialLevelMap)
@@ -575,8 +652,8 @@ function buildOfficialLevelAvgs(
   officialLevelMap: Map<string, number>,
 ): Map<number, FitDiffAvg> {
   const groups = new Map<number, { dist: number[]; fc_dist: number[]; count: number }>()
-  // 同时收集每个谱面的三率，供「同档排名」使用
-  const rateBuckets = new Map<number, LevelRateBucket>()
+  // 同时收集每个谱面的分布，供「同档排名」使用
+  const rateInputs: RateChartInput<number>[] = []
 
   for (const [songIdStr, entries] of Object.entries(data.charts)) {
     for (let levelIndex = 0; levelIndex < entries.length; levelIndex++) {
@@ -596,35 +673,21 @@ function buildOfficialLevelAvgs(
       group.count++
 
       const chartTotal = (entry.dist || []).reduce((s, v) => s + v, 0)
-      if (chartTotal > 0) {
-        let bucket = rateBuckets.get(key)
-        if (!bucket) {
-          bucket = { sss: [], sssPlus: [], ap: [] }
-          rateBuckets.set(key, bucket)
-        }
-        bucket.sss.push({ songId: Number(songIdStr), levelIndex, rate: (entry.dist[12] || 0) / chartTotal })
-        bucket.sssPlus.push({ songId: Number(songIdStr), levelIndex, rate: (entry.dist[13] || 0) / chartTotal })
-        const fcTotal = (entry.fc_dist || []).reduce((s, v) => s + v, 0)
-        if (fcTotal > 0) {
-          bucket.ap.push({
-            songId: Number(songIdStr),
-            levelIndex,
-            rate: ((entry.fc_dist[3] || 0) + (entry.fc_dist[4] || 0)) / fcTotal,
-          })
-        }
+      const fcTotal = (entry.fc_dist || []).reduce((s, v) => s + v, 0)
+      if (chartTotal > 0 || fcTotal > 0) {
+        rateInputs.push({
+          key,
+          songId: Number(songIdStr),
+          levelIndex,
+          dist: entry.dist || [],
+          fc_dist: entry.fc_dist || [],
+        })
       }
     }
   }
 
   // 存为降序数组，供 getRateRank 二分定位
-  _officialLevelRates = new Map()
-  for (const [key, bucket] of rateBuckets) {
-    _officialLevelRates.set(key, {
-      sss: [...bucket.sss].sort((a, b) => b.rate - a.rate),
-      sssPlus: [...bucket.sssPlus].sort((a, b) => b.rate - a.rate),
-      ap: [...bucket.ap].sort((a, b) => b.rate - a.rate),
-    })
-  }
+  _officialLevelRates = buildRateBuckets(rateInputs)
 
   const map = new Map<number, FitDiffAvg>()
   for (const [key, group] of groups) {
@@ -642,12 +705,36 @@ function buildOfficialLevelAvgs(
   return map
 }
 
+/**
+ * 构建同级（'12+' 等）维度的七档达成率榜。
+ * `buildLevelAvgs` 只有聚合值，拿不到单谱定位信息，所以这里直接遍历逐谱面数据。
+ */
+function buildLevelRates(data: ChartStatsResponse): Map<string, LevelRateBucket> {
+  const inputs: RateChartInput<string>[] = []
+  for (const [songIdStr, entries] of Object.entries(data.charts)) {
+    for (let levelIndex = 0; levelIndex < entries.length; levelIndex++) {
+      const entry = entries[levelIndex]
+      if (entry.diff == null) continue
+      inputs.push({
+        key: entry.diff,
+        songId: Number(songIdStr),
+        levelIndex,
+        dist: entry.dist || [],
+        fc_dist: entry.fc_dist || [],
+      })
+    }
+  }
+  return buildRateBuckets(inputs)
+}
+
 /** Reset cache (for manual refresh) */
 export function resetStats(): void {
   _chartStats = null
   _levelAvgs = null
   _fitDiffAvgs = null
   _officialLevelAvgs = null
+  _officialLevelRates = null
+  _levelRates = null
   _loaded = false
   _loadPromise = null
 }
@@ -666,10 +753,12 @@ export async function forceRefreshStats(): Promise<void> {
     _chartStats = buildChartStats(data)
     _levelAvgs = buildLevelAvgs(data)
     _fitDiffAvgs = buildFitDiffAvgs(data)
+    _levelRates = buildLevelRates(data)
     _builtWithYearMap = _songYearMap !== null
-    // _officialLevelAvgs depends on external officialLevelMap — clear so
-    // next loadStats() call with a map will rebuild it
+    // _officialLevelAvgs / _officialLevelRates 依赖外部 officialLevelMap —
+    // 清空，等下次 loadStats() 带 map 时一起重建
     _officialLevelAvgs = null
+    _officialLevelRates = null
     _loaded = true
     _loadPromise = null
   } catch {
