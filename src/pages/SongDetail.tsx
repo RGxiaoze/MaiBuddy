@@ -320,6 +320,7 @@ export default function SongDetail() {
       {/* Chart info（已拆到 ChartInfoCard） */}
       {currentDiff && (
         <ChartInfoCard
+          songId={song?.id ?? 0}
           currentDiff={currentDiff}
           selectedLevel={selectedLevel}
           chartStats={chartStats ?? null}

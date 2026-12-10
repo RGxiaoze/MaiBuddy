@@ -134,6 +134,7 @@ describe('SongDetail 拆出的组件', () => {
   it('ChartInfoCard 渲染谱面信息、拟合定数与物量', () => {
     const html = renderToString(
       <ChartInfoCard
+        songId={1}
         currentDiff={makeDiff({ notes: { total: 302, tap: 263, hold: 14, slide: 19, touch: 6, break: 6 } })}
         selectedLevel={3}
         chartStats={stats}

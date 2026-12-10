@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "6fc087f",
+        "type": "feat",
+        "message": "推分排序改用「下一档收益」，三档目标随当前成绩动态化",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "26acca0",
         "type": "feat",
         "message": "推分名额填不满时按「进池成本」补位高定数谱面",

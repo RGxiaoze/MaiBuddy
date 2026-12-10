@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { computePushSuggestions, applyLevelQuota, type PushSuggestion } from '../pushSuggestions'
 import { computeRating } from '../rating'
 import type { B50Entry, B50Result } from '../b50'
+import { LEVEL_JUMP_CHARTS, isLevelJumpChart } from '@/data/level-jump-charts'
 import type { Song } from '@/types'
 import type { ScoreRecord } from '@/db/database'
 
@@ -70,6 +71,13 @@ function makeB50(levelValue: number): B50Result {
   const best35 = Array.from({ length: 35 }, (_, i) => entry(1000 + i, levelValue, 100.0))
   const total = best35.reduce((s, e) => s + e.dxRating, 0)
   return { best35, best15: [], best35Total: total, best15Total: 0, totalRating: total }
+}
+
+/** 手工拼一个 B50Result（best15 需按 dxRating 降序，最后一位是地板） */
+function b50Of(best35: B50Entry[], best15: B50Entry[]): B50Result {
+  const t35 = best35.reduce((s, e) => s + e.dxRating, 0)
+  const t15 = best15.reduce((s, e) => s + e.dxRating, 0)
+  return { best35, best15, best35Total: t35, best15Total: t15, totalRating: t35 + t15 }
 }
 
 /** 造一条只关心定数与收益的推荐，供配额测试用 */
@@ -305,13 +313,6 @@ describe('填充段', () => {
     return { ...song(id, lv), isNew: true } as Song
   }
 
-  /** 手工拼一个 B50Result（best15 需按 dxRating 降序，最后一位是地板） */
-  function b50Of(best35: B50Entry[], best15: B50Entry[]): B50Result {
-    const t35 = best35.reduce((s, e) => s + e.dxRating, 0)
-    const t15 = best15.reduce((s, e) => s + e.dxRating, 0)
-    return { best35, best15, best35Total: t35, best15Total: t15, totalRating: t35 + t15 }
-  }
-
   it('B15 只剩高定数时，按收益从低到高补 14.6 → 15.0，目标不低于 97%', () => {
     const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 13.0, 100.0))
     const best15 = [
@@ -349,5 +350,31 @@ describe('填充段', () => {
 
     const res = computePushSuggestions(b50Of(best35, best15), songs)
     expect(res.suggestions.filter((s) => s.fill)).toHaveLength(0)
+  })
+})
+
+// ---- 跳级谱面降权 ----
+
+describe('跳级谱面降权', () => {
+  it('本该进核心区间的跳级谱，只出现在填充段并标记 levelJump', () => {
+    const jumpKey = [...LEVEL_JUMP_CHARTS].find((k) => k.endsWith('-3'))
+    expect(jumpKey).toBeDefined()
+    const jumpId = Number(jumpKey!.split('-')[0])
+    expect(isLevelJumpChart(jumpId, 3)).toBe(true)
+
+    // B35 众数 13.0、地板 13.0@97%：13.5 落在核心区间边缘（≤ 众数+0.5），
+    // 按普通逻辑会被当成核心候选
+    const best35 = [
+      ...Array.from({ length: 34 }, (_, i) => entry(2000 + i, 13.0, 100.0)),
+      entry(2100, 13.0, 97.0),
+    ]
+    const songs = new Map([[jumpId, song(jumpId, 13.5)]])
+
+    const { suggestions } = computePushSuggestions(b50Of(best35, []), songs)
+    const hit = suggestions.find((s) => s.songId === jumpId)
+
+    expect(hit).toBeDefined()
+    expect(hit!.fill).toBe(true)
+    expect(hit!.levelJump).toBe(true)
   })
 })

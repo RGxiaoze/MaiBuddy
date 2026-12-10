@@ -10,6 +10,7 @@ import { type B50Result } from './b50'
 import { computeRating, minAchievementForRating, nextRankTargets } from './rating'
 import { classifyDifficulty, achievableTargetFor, typicalAchievement, TYPICAL_STRETCH, TYPICAL_STRETCH_B15, type LevelSample } from './difficultyTier'
 import { isChartExcluded } from '@/data/excluded-charts'
+import { isLevelJumpChart } from '@/data/level-jump-charts'
 import { predictLevelToAch } from './regression'
 import {
   MAX_ACHIEVEMENTS, UTAGE_ID_THRESHOLD, B35_FALLBACK_LEVEL, B35_MODE_MIN_COUNT,
@@ -60,6 +61,11 @@ export interface PushSuggestion {
   fill?: true
   /** 填充段：挤进池子所需的最低达成率（t*，可能低于 97% 的目标下限） */
   fillThreshold?: number
+  /**
+   * 定数「跳级」谱面：2022 年后的调整让它跨过档位，旧成绩按低一档产生，
+   * 拟合定数容易虚高。只出现在填充段末尾，卡片上会标注。
+   */
+  levelJump?: true
   sssPlusRate: number
   /** 全服 AP 率（来自 chart_stats.fc_dist），用于 AP 推分排序 */
   apRate: number
@@ -530,6 +536,17 @@ export function computePushSuggestions(
       // 调用方在核心推荐不够时会用 1.6、2.0 再各算一轮补足。
       const stretch = (isNew ? TYPICAL_STRETCH_B15 : TYPICAL_STRETCH) * stretchScale
 
+      // 「跳级」谱面不参与核心推荐：定数跨档后旧成绩让拟合定数虚高，
+      // 只放到填充段（并在段内排到末尾）。
+      if (!inB50.has(key) && isLevelJumpChart(song.id, diff.levelIndex)) {
+        const fill = tryFill(song, diff, lv, key, isNew, isEarlyChart)
+        if (fill) {
+          fill.levelJump = true
+          fillCandidates.push(fill)
+        }
+        continue
+      }
+
       // Filter: in stretch zone OR already in B50
       // 破顶候选（B1+0.2 ~ B1+0.4）先放行，稍后按拟合定数判定是否「特简单」
       if (inB50.has(key)) {
@@ -695,6 +712,10 @@ export function computePushSuggestions(
     const aUnreliable = a.reliable === false ? 1 : 0
     const bUnreliable = b.reliable === false ? 1 : 0
     if (aUnreliable !== bUnreliable) return aUnreliable - bUnreliable
+    // 跳级谱的拟合定数本身可疑，排在同档其它谱之后
+    const aJump = a.levelJump ? 1 : 0
+    const bJump = b.levelJump ? 1 : 0
+    if (aJump !== bJump) return aJump - bJump
 
     const ag = a.gains[0].ratingGain
     const bg = b.gains[0].ratingGain

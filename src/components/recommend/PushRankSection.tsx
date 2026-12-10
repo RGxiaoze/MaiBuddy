@@ -59,22 +59,27 @@ function PushGroup({ title, items, tagColor, defaultVisible, preserveOrder = fal
   const mainList = preserveOrder ? items : (strong.length > 0 ? strong : weak)
   const foldedList = preserveOrder ? [] : (strong.length > 0 ? weak : [])
 
-  const renderCard = ({ s, maxGain }: { s: PushSuggestion; maxGain: number }) => (
-    <RecommendCard
-      key={`${s.songId}-${s.levelIndex}`}
-      songId={s.songId}
-      title={s.songTitle}
-      levelIndex={s.levelIndex}
-      levelValue={s.levelValue}
-      gain={maxGain}
-      progress={s.fill ? undefined : bestTargetProgress(s)}
-      reason={s.fill ? `打到 ${s.gains[0].targetAch}% 可挤进池子` : undefined}
-      tag={s.pool === 'b35' ? 'B35 池' : 'B15 池'}
-      tagColor={tagColor}
-      fitDelta={s.fitDelta}
-      sssPlusRate={s.sssPlusRate}
-    />
-  )
+  const renderCard = ({ s, maxGain }: { s: PushSuggestion; maxGain: number }) => {
+    const notes: string[] = []
+    if (s.fill) notes.push(`打到 ${s.gains[0].targetAch}% 可挤进池子`)
+    if (s.levelJump) notes.push('定数调整，拟合可能偏高')
+    return (
+      <RecommendCard
+        key={`${s.songId}-${s.levelIndex}`}
+        songId={s.songId}
+        title={s.songTitle}
+        levelIndex={s.levelIndex}
+        levelValue={s.levelValue}
+        gain={maxGain}
+        progress={s.fill ? undefined : bestTargetProgress(s)}
+        reason={notes.length > 0 ? notes.join(' · ') : undefined}
+        tag={s.pool === 'b35' ? 'B35 池' : 'B15 池'}
+        tagColor={tagColor}
+        fitDelta={s.fitDelta}
+        sssPlusRate={s.sssPlusRate}
+      />
+    )
+  }
 
   return (
     <div>
