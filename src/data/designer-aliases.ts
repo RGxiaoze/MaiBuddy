@@ -29,12 +29,15 @@ export const DESIGNER_ALIASES: Record<string, string> = {
   // 翠楼屋 / 翡翠マナ 是サファ太的另外两个名义（视频《maimai谱师学》Ep.3 口径）
   '翠楼屋': 'サファ太',
   '翡翠マナ': 'サファ太',
-  // 7.3 系列：主署名是 シチミヘルツ（曲库里 69 个谱面），其余是变体
-  '7.3Hz': 'シチミヘルツ',
-  '7.3GHz': 'シチミヘルツ',
-  'シチミッピー': 'シチミヘルツ',
+  // 7.3 系列：主名取社区讨论常用的 7.3Hz，其余是变体
+  'シチミヘルツ': '7.3Hz',
+  '7.3GHz': '7.3Hz',
+  'シチミッピー': '7.3Hz',
   // The ALiEN 是隅田川星人的高难谱马甲
   'The ALiEN': '隅田川星人',
+  // Phoenix 系列属于小鳥遊さん（含 -ZONE- 的署名另有サファ太，见组合表）
+  'Phoenix': '小鳥遊さん',
+  'red phoenix': '小鳥遊さん',
   'maimai TEAM DX': 'maimai TEAM',
   // 数据里写作 “H”ack（全角引号），实际就是 Jack
   'Hack': 'Jack',
@@ -46,15 +49,18 @@ export const DESIGNER_ALIASES: Record<string, string> = {
  *
  * 这类署名看起来像单个谱师，实际是多人合作，展示时展开成「成员 A + 成员 B」。
  * 注意：
- * - `Safata.Hz` 是合作名义，**不是**サファ太的单人别名
- * - 数据里谱师为「合作だよ」的情况不存在——源数据库直接写出合作成员名单，
- *   因此不需要该条映射
+ * - `Safata.Hz` / `-ZONE-Phoenix` / `jacK on Phoenix` 都是合作名义
+ * - 数据里谱师为「合作だよ」的情况不存在——源数据库直接写出合作成员名单
+ * - PANDORA BOXXX / PANDORA PARADOXXX / 七味星人 是玩梗署名，保持原样不归并
  */
 export const COMBINED_DESIGNERS: Record<string, string[]> = {
-  'Safata.Hz': ['サファ太', 'シチミヘルツ'],
+  'Safata.Hz': ['サファ太', '7.3Hz'],
   '超七味星人': ['サファ太', '隅田川星人'],
+  'はっぴー星人': ['はっぴー', '隅田川星人'],
   '隅田川華火大会': ['隅田川星人', '華火職人'],
-  '7.3連発華火': ['シチミヘルツ', '華火職人'],
+  '7.3連発華火': ['7.3Hz', '華火職人'],
+  '-ZONE-Phoenix': ['サファ太', '小鳥遊さん'],
+  'jacK on Phoenix': ['Jack', '小鳥遊さん'],
 }
 
 /** 归一化为常用名；未收录的原样返回（组合艺名也原样返回，不参与单人偏好统计） */
@@ -71,4 +77,49 @@ export function formatDesignerName(name: string): string {
   if (members) return `${trimmed}（${members.join(' + ')}）`
   const primary = DESIGNER_ALIASES[key]
   return primary ? `${primary}（${trimmed}）` : trimmed
+}
+
+/**
+ * 玩家外号 → 常用名。
+ * 外号一义（同一外号只指向一个常用名）；先录入已确认的几条，后续按清单补充。
+ */
+export const DESIGNER_NICKNAMES: Record<string, string> = {
+  '沙发太': 'サファ太',
+  '7.3': '7.3Hz',
+  '川哥': '隅田川星人',
+}
+
+/**
+ * 谱师名是否命中搜索词：原始署名 / 常用名 / 外号 任一层包含即可。
+ * 无效署名（空、`-`、`未知`）直接返回 false。
+ */
+export function designerMatchesToken(designer: string, token: string): boolean {
+  const raw = (designer ?? '').trim()
+  if (!raw || raw === '-' || raw === '未知') return false
+  const t = token.trim().toLowerCase()
+  if (!t) return false
+  // 1. 原始署名
+  if (raw.toLowerCase().includes(t)) return true
+  // 2. 常用名（归一化后）
+  const primary = normalizeDesignerName(raw)
+  if (primary.toLowerCase().includes(t)) return true
+  // 3. 外号精确命中，且该外号指向这个谱师的常用名
+  const nickTarget = DESIGNER_NICKNAMES[canonicalKey(token.trim())]
+  if (nickTarget && primary === nickTarget) return true
+  return false
+}
+
+/** 搜索提示用：token 命中玩家外号时返回对应常用名，否则 null */
+export function matchDesignerNickname(token: string): string | null {
+  return DESIGNER_NICKNAMES[canonicalKey((token ?? '').trim())] ?? null
+}
+
+/** 搜索提示用：token 是否是已收录的常用名（别名表的 value） */
+export function isDesignerPrimaryName(token: string): boolean {
+  const key = canonicalKey((token ?? '').trim())
+  if (!key) return false
+  for (const value of Object.values(DESIGNER_ALIASES)) {
+    if (canonicalKey(value) === key) return true
+  }
+  return false
 }

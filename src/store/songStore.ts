@@ -7,6 +7,7 @@ import type { Song, ChartDifficulty, FitDiffSource } from '@/types'
 import { fetchMusicData } from '@/services/divingFishApi'
 import { getCachedSongs, setCachedSongs, db, getSetting, setSetting, SONG_CACHE_TTL_MS } from '@/db/database'
 import { searchAliases, getAliasIndex } from '@/data/aliases'
+import { designerMatchesToken } from '@/data/designer-aliases'
 import { VERSION_ORDER, formatVersionLabel } from '@/data/versions'
 import { getInstallYear } from '@/services/installYearService'
 
@@ -256,20 +257,18 @@ export const useSongStore = create<SongState & SongActions>((set, get) => ({
       if (useTitle && song.title.toLowerCase().includes(t)) return true
       if (useArtist && song.artist.toLowerCase().includes(t)) return true
       if (useAlias && aliasMatched) return true
+      // 模糊模式（全不选）下，谱师按任意难度计入，且支持常用名/外号匹配
       if (!fieldsActive) {
         for (const d of [...song.difficulties.standard, ...song.difficulties.dx]) {
-          if (d.noteDesigner && d.noteDesigner !== '未知' && d.noteDesigner !== '-' &&
-              d.noteDesigner.toLowerCase().includes(t)) return true
+          if (designerMatchesToken(d.noteDesigner, token)) return true
         }
       }
       return false
     }
 
     const hasDesignerOnAnyDiff = (song: Song, token: string): boolean => {
-      const t = token.toLowerCase()
       return [...song.difficulties.standard, ...song.difficulties.dx].some(
-        (d) => !!d.noteDesigner && d.noteDesigner !== '未知' && d.noteDesigner !== '-' &&
-          d.noteDesigner.toLowerCase().includes(t),
+        (d) => designerMatchesToken(d.noteDesigner, token),
       )
     }
 
@@ -358,11 +357,7 @@ export const useSongStore = create<SongState & SongActions>((set, get) => ({
 
       // 谱师条件与难度/定数条件落进同一个谓词数组，天然要求「同一谱面全部满足」
       for (const token of designerOnlyTokens) {
-        const t = token.toLowerCase()
-        chartPredicates.push(
-          (d) => !!d.noteDesigner && d.noteDesigner !== '未知' && d.noteDesigner !== '-' &&
-            d.noteDesigner.toLowerCase().includes(t),
-        )
+        chartPredicates.push((d) => designerMatchesToken(d.noteDesigner, token))
       }
 
       if (chartPredicates.length > 0) {

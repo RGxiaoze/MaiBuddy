@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeDesignerName, formatDesignerName } from '../designer-aliases'
+import { normalizeDesignerName, formatDesignerName, designerMatchesToken } from '../designer-aliases'
 
 describe('normalizeDesignerName', () => {
   it('全角引号包裹的 “H”ack 归并为 Jack', () => {
@@ -18,10 +18,16 @@ describe('normalizeDesignerName', () => {
     expect(normalizeDesignerName('翡翠マナ')).toBe('サファ太')
   })
 
-  it('7.3 系列归并为 シチミヘルツ', () => {
-    expect(normalizeDesignerName('7.3Hz')).toBe('シチミヘルツ')
-    expect(normalizeDesignerName('7.3GHz')).toBe('シチミヘルツ')
-    expect(normalizeDesignerName('シチミッピー')).toBe('シチミヘルツ')
+  it('7.3 系列归并为主名 7.3Hz', () => {
+    expect(normalizeDesignerName('シチミヘルツ')).toBe('7.3Hz')
+    expect(normalizeDesignerName('7.3GHz')).toBe('7.3Hz')
+    expect(normalizeDesignerName('シチミッピー')).toBe('7.3Hz')
+    expect(normalizeDesignerName('7.3Hz')).toBe('7.3Hz')
+  })
+
+  it('Phoenix 系列归并为 小鳥遊さん', () => {
+    expect(normalizeDesignerName('Phoenix')).toBe('小鳥遊さん')
+    expect(normalizeDesignerName('red phoenix')).toBe('小鳥遊さん')
   })
 
   it('The ALiEN 归并为 隅田川星人', () => {
@@ -60,9 +66,40 @@ describe('formatDesignerName', () => {
   })
 
   it('组合艺名展开成员', () => {
-    expect(formatDesignerName('Safata.Hz')).toBe('Safata.Hz（サファ太 + シチミヘルツ）')
+    expect(formatDesignerName('Safata.Hz')).toBe('Safata.Hz（サファ太 + 7.3Hz）')
     expect(formatDesignerName('超七味星人')).toBe('超七味星人（サファ太 + 隅田川星人）')
+    expect(formatDesignerName('はっぴー星人')).toBe('はっぴー星人（はっぴー + 隅田川星人）')
     expect(formatDesignerName('隅田川華火大会')).toBe('隅田川華火大会（隅田川星人 + 華火職人）')
-    expect(formatDesignerName('7.3連発華火')).toBe('7.3連発華火（シチミヘルツ + 華火職人）')
+    expect(formatDesignerName('7.3連発華火')).toBe('7.3連発華火（7.3Hz + 華火職人）')
+    expect(formatDesignerName('-ZONE-Phoenix')).toBe('-ZONE-Phoenix（サファ太 + 小鳥遊さん）')
+    expect(formatDesignerName('jacK on Phoenix')).toBe('jacK on Phoenix（Jack + 小鳥遊さん）')
+  })
+})
+
+describe('designerMatchesToken', () => {
+  it('原始署名命中（大小写不敏感）', () => {
+    expect(designerMatchesToken('翠楼屋', '翠楼')).toBe(true)
+    expect(designerMatchesToken('Jack', 'jac')).toBe(true)
+  })
+
+  it('常用名命中马甲署名', () => {
+    expect(designerMatchesToken('翠楼屋', 'サファ太')).toBe(true)
+    expect(designerMatchesToken('シチミヘルツ', '7.3')).toBe(true)
+  })
+
+  it('外号命中对应常用名的谱师', () => {
+    expect(designerMatchesToken('翠楼屋', '沙发太')).toBe(true)
+    expect(designerMatchesToken('7.3GHz', '7.3')).toBe(true)
+    expect(designerMatchesToken('The ALiEN', '川哥')).toBe(true)
+  })
+
+  it('外号不串门', () => {
+    expect(designerMatchesToken('はっぴー', '沙发太')).toBe(false)
+  })
+
+  it('无效署名返回 false', () => {
+    expect(designerMatchesToken('-', 'jack')).toBe(false)
+    expect(designerMatchesToken('未知', 'jack')).toBe(false)
+    expect(designerMatchesToken('', 'jack')).toBe(false)
   })
 })

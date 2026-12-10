@@ -7,6 +7,7 @@
 
 import type { Song, LevelIndex } from '@/types'
 import type { SearchField } from '@/store/songStore'
+import { matchDesignerNickname, isDesignerPrimaryName } from '@/data/designer-aliases'
 
 /** 谱师名是否有效（排除无谱师占位与旧缓存未归一化的 '-'） */
 function isValidDesigner(name: string | null | undefined): name is string {
@@ -17,6 +18,26 @@ function isValidDesigner(name: string | null | undefined): name is string {
 function designerMatches(token: string, designer: string | null | undefined): boolean {
   if (!isValidDesigner(designer)) return false
   return designer.toLowerCase().includes(token.toLowerCase())
+}
+
+/**
+ * 搜索提示：把「命中外号 / 常用名」的 token 转成可读提示。
+ * - 外号命中 → 「沙发太 → サファ太」
+ * - 常用名命中 → 「サファ太（谱师常用名）」
+ * - 普通词不提示
+ */
+export function getDesignerSearchHints(rawQuery: string): string[] {
+  const tokens = rawQuery.trim().split(/\s+/).filter((t) => t.length > 0)
+  const hints: string[] = []
+  for (const token of tokens) {
+    const nickname = matchDesignerNickname(token)
+    if (nickname) {
+      hints.push(`${token} → ${nickname}`)
+      continue
+    }
+    if (isDesignerPrimaryName(token)) hints.push(`${token}（谱师常用名）`)
+  }
+  return hints
 }
 
 /**

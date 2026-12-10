@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { getMatchedLevels } from '../searchQuery'
+import { getMatchedLevels, getDesignerSearchHints } from '../searchQuery'
 import type { Song, LevelIndex } from '@/types'
 
 function diff(levelIndex: LevelIndex, noteDesigner: string) {
@@ -51,5 +51,25 @@ describe('getMatchedLevels — 命中难度', () => {
   it('大小写不敏感', () => {
     const s = song(1, [diff(3, 'Jack')])
     expect(getMatchedLevels(s, 'jack', ['designer'])).toEqual([3])
+  })
+})
+
+describe('getDesignerSearchHints — 命中提示', () => {
+  it('外号命中给出对应关系', () => {
+    expect(getDesignerSearchHints('沙发太')).toEqual(['沙发太 → サファ太'])
+    expect(getDesignerSearchHints('7.3')).toEqual(['7.3 → 7.3Hz'])
+  })
+
+  it('常用名命中给出标注', () => {
+    expect(getDesignerSearchHints('サファ太')).toEqual(['サファ太（谱师常用名）'])
+  })
+
+  it('普通词不提示', () => {
+    expect(getDesignerSearchHints('初音')).toEqual([])
+    expect(getDesignerSearchHints('')).toEqual([])
+  })
+
+  it('多 token 时只提示命中的', () => {
+    expect(getDesignerSearchHints('初音 沙发太')).toEqual(['沙发太 → サファ太'])
   })
 })

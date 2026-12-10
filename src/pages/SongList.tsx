@@ -14,7 +14,7 @@ import SearchFieldSelector from '@/components/shared/SearchFieldSelector'
 import SongFilterPanel from '@/components/shared/SongFilterPanel'
 import SongSortBar from '@/components/shared/SongSortBar'
 import SongResultList from '@/components/shared/SongResultList'
-import { getMatchedLevels } from '@/utils/searchQuery'
+import { getMatchedLevels, getDesignerSearchHints } from '@/utils/searchQuery'
 import Toast, { type ToastType } from '@/components/shared/Toast'
 import { getCoverUrl } from '@/data/constants'
 import { buildAuthorizeUrl, hasOAuthProxy, probeOAuthProxy } from '@/services/dfOAuth'
@@ -195,6 +195,12 @@ export default function SongList() {
     }
     return map.size > 0 ? map : undefined
   }, [filteredSongs, deferredSearchQuery, searchFields, advancedFilters.difficultyLevels])
+
+  // 搜索词命中了谱师外号/常用名时，给出对应关系提示
+  const designerHints = useMemo(
+    () => getDesignerSearchHints(deferredSearchQuery),
+    [deferredSearchQuery],
+  )
 
   // 注册本页背景：列表第一首的封面
   const setBgCover = useBackgroundStore((s) => s.setCover)
@@ -437,6 +443,13 @@ export default function SongList() {
           别名数据未加载
           {getAliasLoadError() ? `（${getAliasLoadError()}）` : ''}
           ，当前只能按曲名 / 曲师 / 谱师搜索
+        </p>
+      )}
+
+      {/* 搜索命中谱师常用名/外号时的对应关系提示 */}
+      {designerHints.length > 0 && (
+        <p className="text-xs text-text-tertiary mb-2">
+          已按谱师常用名/外号匹配：{designerHints.join('，')}
         </p>
       )}
 

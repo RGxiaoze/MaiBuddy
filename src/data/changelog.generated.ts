@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "85c399e",
+        "type": "feat",
+        "message": "达成率排行条目可点击跳转到谱面详情",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "047f463",
         "type": "feat",
         "message": "谱师别名表补充第二轮确认项",

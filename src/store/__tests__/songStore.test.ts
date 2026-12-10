@@ -235,4 +235,43 @@ describe('getFilteredSongs — 搜索字段限定', () => {
     const result = useSongStore.getState().getFilteredSongs('jack')
     expect(result.map(s => s.id).sort()).toEqual([1, 2])
   })
+
+  it('搜常用名能命中马甲署名（搜サファ太 → 翠楼屋）', () => {
+    useSongStore.setState({
+      songs: [
+        song(1, [designerDiff(3, 13.0, '翠楼屋')]),
+        song(2, [designerDiff(3, 13.0, 'other')]),
+      ],
+      advancedFilters: {},
+      searchFields: [],
+    } as never)
+    const result = useSongStore.getState().getFilteredSongs('サファ太')
+    expect(result.map(s => s.id)).toEqual([1])
+  })
+
+  it('搜外号能命中对应谱师（搜沙发太 → 翠楼屋）', () => {
+    useSongStore.setState({
+      songs: [
+        song(1, [designerDiff(3, 13.0, '翠楼屋')]),
+        song(2, [designerDiff(3, 13.0, 'はっぴー')]),
+      ],
+      advancedFilters: {},
+      searchFields: [],
+    } as never)
+    const result = useSongStore.getState().getFilteredSongs('沙发太')
+    expect(result.map(s => s.id)).toEqual([1])
+  })
+
+  it('勾选谱师 + 常用名同样生效', () => {
+    useSongStore.setState({
+      songs: [
+        song(1, [designerDiff(3, 13.0, '翠楼屋')]),
+        song(2, [designerDiff(3, 13.0, 'other')]),
+      ],
+      advancedFilters: { difficultyLevels: [3] },
+      searchFields: ['designer'],
+    } as never)
+    const result = useSongStore.getState().getFilteredSongs('サファ太')
+    expect(result.map(s => s.id)).toEqual([1])
+  })
 })
