@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "089a932",
+        "type": "fix",
+        "message": "全站剔除宴会場谱面的统计数据",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
         "hash": "703ca9b",
         "type": "feat",
         "message": "新增达成率排行板块（/rank）",

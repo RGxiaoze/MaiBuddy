@@ -8,6 +8,7 @@
 
 import { useState } from 'react'
 import { getDiffColor, diffSign, diffWord, LABEL_STYLES } from '@/utils/rateDisplay'
+import { UTAGE_ID_THRESHOLD } from '@/config/algorithms'
 import {
   getRateRank,
   type ChartStatSummary,
@@ -19,6 +20,8 @@ interface RateDistributionProps {
   chartStats: ChartStatSummary | null
   /** 统计数据是否已加载完成（决定降级文案） */
   statsLoaded: boolean
+  /** 当前曲目 ID，用于区分宴会场（无全服统计）与普通加载失败 */
+  songId?: number
   currentDiff?: ChartDifficulty
   officialLevelAvg?: { chartCount: number; sssRate: number; sssPlusRate: number; apRate: number }
   levelAvg?: { sssRate: number; sssPlusRate: number; apRate: number }
@@ -125,6 +128,7 @@ function RateDiffCard({ label, rate, levelAvg, officialLevelAvgRate, officialLev
 export default function RateDistribution({
   chartStats,
   statsLoaded,
+  songId,
   currentDiff,
   officialLevelAvg,
   levelAvg,
@@ -133,10 +137,13 @@ export default function RateDistribution({
   onRankClick,
 }: RateDistributionProps) {
   if (!chartStats) {
+    const isUtage = (songId ?? 0) >= UTAGE_ID_THRESHOLD
     return statsLoaded ? (
       <div className="bg-surface border border-border rounded-lg p-4 sm:p-5 mb-4">
         <h3 className="text-sm font-semibold text-text mb-2">全服达成分布</h3>
-        <p className="text-xs text-text-tertiary">统计数据暂不可用，请稍后重试</p>
+        <p className="text-xs text-text-tertiary">
+          {isUtage ? '宴会场谱面不提供全服统计' : '统计数据暂不可用，请稍后重试'}
+        </p>
       </div>
     ) : null
   }

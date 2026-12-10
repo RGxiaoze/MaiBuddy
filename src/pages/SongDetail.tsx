@@ -329,6 +329,7 @@ export default function SongDetail() {
       <RateDistribution
         chartStats={chartStats ?? null}
         statsLoaded={statsLoaded}
+        songId={song?.id}
         currentDiff={currentDiff}
         officialLevelAvg={officialLevelAvg}
         levelAvg={levelAvg}
