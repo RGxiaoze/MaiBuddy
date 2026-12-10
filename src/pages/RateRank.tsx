@@ -7,7 +7,7 @@
 // ============================================================
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import {
   loadStats,
   getRateRankList,
@@ -48,6 +48,7 @@ function parseMetric(raw: string | null): RateMetric {
 
 export default function RateRank() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const { songs, loading: songsLoading, fetchSongs } = useSongStore()
   const [statsReady, setStatsReady] = useState(false)
 
@@ -201,7 +202,8 @@ export default function RateRank() {
                 <div
                   key={`${entry.songId}-${entry.levelIndex}`}
                   ref={isHit ? highlightRef : null}
-                  className={`px-3 sm:px-4 py-2 flex items-center gap-3 ${
+                  onClick={() => navigate(`/songs/${entry.songId}?diff=${entry.levelIndex}`)}
+                  className={`px-3 sm:px-4 py-2 flex items-center gap-3 cursor-pointer transition-colors hover:bg-bg-gray ${
                     isHit ? 'bg-accent/10 ring-1 ring-inset ring-accent/40' : ''
                   }`}
                 >

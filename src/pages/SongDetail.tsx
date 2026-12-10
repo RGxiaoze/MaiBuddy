@@ -3,7 +3,7 @@
 // ============================================================
 
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Search } from 'lucide-react'
 import { useSongStore } from '@/store/songStore'
 import { useScoreStore } from '@/store/scoreStore'
@@ -30,6 +30,7 @@ import { useScrollToTop } from '@/hooks/useScrollToTop'
 export default function SongDetail() {
   const { songId } = useParams<{ songId: string }>()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   /**
    * 返回上一页而不是新开一页（navigate('/songs') 是 push）。
@@ -55,7 +56,11 @@ export default function SongDetail() {
   const { songs, loading, error, fetchSongs } = useSongStore()
   const { scores, fetchAllScores, loaded: scoresLoaded, deleteScore: deleteScoreAction } = useScoreStore()
 
-  const [selectedLevel, setSelectedLevel] = useState<LevelIndex>(3) // default MASTER
+  // 支持 ?diff=0..4 直接打开指定难度（排行页跳转用），非法值退回 MASTER
+  const [selectedLevel, setSelectedLevel] = useState<LevelIndex>(() => {
+    const raw = Number(searchParams.get('diff'))
+    return Number.isInteger(raw) && raw >= 0 && raw <= 4 ? (raw as LevelIndex) : 3
+  })
   const [showScoreForm, setShowScoreForm] = useState(false)
   const [editingScore, setEditingScore] = useState<Score | undefined>(undefined)
 
