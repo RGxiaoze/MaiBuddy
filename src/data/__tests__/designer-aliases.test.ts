@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeDesignerName, formatDesignerName, designerMatchesToken } from '../designer-aliases'
+import {
+  normalizeDesignerName,
+  formatDesignerName,
+  designerMatchesToken,
+  matchDesignerNickname,
+} from '../designer-aliases'
 
 describe('normalizeDesignerName', () => {
   it('全角引号包裹的 “H”ack 归并为 Jack', () => {
@@ -98,6 +103,13 @@ describe('designerMatchesToken', () => {
     expect(designerMatchesToken('ニャイン', '二大爷')).toBe(true)
     expect(designerMatchesToken('華火職人', '大国奏音')).toBe(true)
     expect(designerMatchesToken('mai-Star', 'maistar')).toBe(true)
+    expect(designerMatchesToken('はっぴー', 'happy')).toBe(true)
+  })
+
+  it('英文外号大小写不敏感', () => {
+    expect(designerMatchesToken('はっぴー', 'Happy')).toBe(true)
+    expect(designerMatchesToken('はっぴー', 'HAPPY')).toBe(true)
+    expect(designerMatchesToken('mai-Star', 'MaiStar')).toBe(true)
   })
 
   it('外号不串门', () => {
@@ -108,5 +120,18 @@ describe('designerMatchesToken', () => {
     expect(designerMatchesToken('-', 'jack')).toBe(false)
     expect(designerMatchesToken('未知', 'jack')).toBe(false)
     expect(designerMatchesToken('', 'jack')).toBe(false)
+  })
+})
+
+describe('matchDesignerNickname', () => {
+  it('命中外号返回常用名，大小写不敏感', () => {
+    expect(matchDesignerNickname('happy')).toBe('はっぴー')
+    expect(matchDesignerNickname('Happy')).toBe('はっぴー')
+    expect(matchDesignerNickname('Maistar')).toBe('mai-Star')
+  })
+
+  it('未收录返回 null', () => {
+    expect(matchDesignerNickname('沙发太2')).toBeNull()
+    expect(matchDesignerNickname('')).toBeNull()
   })
 })

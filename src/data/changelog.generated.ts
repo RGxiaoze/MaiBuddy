@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "877f758",
+        "type": "fix",
+        "message": "详情页默认难度误选 BASIC，并支持点击难度徽章直达对应难度",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
         "hash": "6cdeebf",
         "type": "feat",
         "message": "高频谱师外号表扩充与 red phoenix 修正",

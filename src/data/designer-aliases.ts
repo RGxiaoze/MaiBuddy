@@ -89,6 +89,7 @@ export const DESIGNER_NICKNAMES: Record<string, string> = {
   '川哥': '隅田川星人',
   // 高频谱师的中文外号（用户提供）
   '哈皮': 'はっぴー',
+  'happy': 'はっぴー',
   '杰克': 'Jack',
   '泸溪河': 'Luxizhel',
   'maistar': 'mai-Star',
@@ -102,6 +103,18 @@ export const DESIGNER_NICKNAMES: Record<string, string> = {
   '桃子猫': 'ぴちネコ',
   '华火职人': '華火職人',
   '大国奏音': '華火職人',
+}
+
+/** 外号索引：key 统一小写，实现大小写不敏感匹配 */
+const NICKNAME_INDEX = new Map(
+  Object.entries(DESIGNER_NICKNAMES).map(([name, primary]) => [canonicalKey(name).toLowerCase(), primary]),
+)
+
+/** 按外号查常用名（大小写不敏感），未收录返回 null */
+function lookupNickname(token: string): string | null {
+  const key = canonicalKey((token ?? '').trim())
+  if (!key) return null
+  return NICKNAME_INDEX.get(key.toLowerCase()) ?? null
 }
 
 /**
@@ -119,14 +132,14 @@ export function designerMatchesToken(designer: string, token: string): boolean {
   const primary = normalizeDesignerName(raw)
   if (primary.toLowerCase().includes(t)) return true
   // 3. 外号精确命中，且该外号指向这个谱师的常用名
-  const nickTarget = DESIGNER_NICKNAMES[canonicalKey(token.trim())]
+  const nickTarget = lookupNickname(token)
   if (nickTarget && primary === nickTarget) return true
   return false
 }
 
 /** 搜索提示用：token 命中玩家外号时返回对应常用名，否则 null */
 export function matchDesignerNickname(token: string): string | null {
-  return DESIGNER_NICKNAMES[canonicalKey((token ?? '').trim())] ?? null
+  return lookupNickname(token)
 }
 
 /** 搜索提示用：token 是否是已收录的常用名（别名表的 value） */
