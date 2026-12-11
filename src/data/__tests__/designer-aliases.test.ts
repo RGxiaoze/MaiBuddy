@@ -136,7 +136,6 @@ describe('designerMatchesToken', () => {
     expect(designerMatchesToken('みそかつ侍', '侍')).toBe(true)
     expect(designerMatchesToken('カマボコ君', '鱼板君')).toBe(true)
     expect(designerMatchesToken('すきやき奉行', '奉行')).toBe(true)
-    expect(designerMatchesToken('ものくろっく', '黑白键')).toBe(true)
     // 「僕の檸檬本当上手」是 じゃこレモン 的马甲
     expect(normalizeDesignerName('僕の檸檬本当上手')).toBe('じゃこレモン')
     expect(designerMatchesToken('じゃこレモン', '柠檬')).toBe(true)

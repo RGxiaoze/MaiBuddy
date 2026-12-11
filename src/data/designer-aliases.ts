@@ -114,7 +114,6 @@ export const DESIGNER_NICKNAMES: Record<string, string> = {
   '侍': 'みそかつ侍',
   '鱼板君': 'カマボコ君',
   '奉行': 'すきやき奉行',
-  '黑白键': 'ものくろっく',
   '杰克': 'Jack',
   '泸溪河': 'Luxizhel',
   'maistar': 'mai-Star',
