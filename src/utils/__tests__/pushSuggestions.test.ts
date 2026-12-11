@@ -3,6 +3,7 @@ import { computePushSuggestions, applyLevelQuota, type PushSuggestion } from '..
 import { computeRating } from '../rating'
 import type { B50Entry, B50Result } from '../b50'
 import { LEVEL_JUMP_CHARTS, isLevelJumpChart } from '@/data/level-jump-charts'
+import type { ChartStatSummary } from '@/services/statsService'
 import type { Song } from '@/types'
 import type { ScoreRecord } from '@/db/database'
 
@@ -78,6 +79,14 @@ function b50Of(best35: B50Entry[], best15: B50Entry[]): B50Result {
   const t35 = best35.reduce((s, e) => s + e.dxRating, 0)
   const t15 = best15.reduce((s, e) => s + e.dxRating, 0)
   return { best35, best15, best35Total: t35, best15Total: t15, totalRating: t35 + t15 }
+}
+
+/** 只关心 fitDiff 的统计夹具 */
+function statOf(fitDiff: number): ChartStatSummary {
+  return {
+    avg: 99, stdDev: 1, sssRate: 0.1, sssPlusRate: 0.05, cumSssRate: 0.15, apRate: 0.01,
+    diffFromLevelAvg: 0, fitDiff, reliable: true,
+  }
 }
 
 /** 造一条只关心定数与收益的推荐，供配额测试用 */
@@ -374,25 +383,41 @@ describe('填充段', () => {
 // ---- 跳级谱面降权 ----
 
 describe('跳级谱面降权', () => {
-  it('本该进核心区间的跳级谱，只出现在填充段并标记 levelJump', () => {
+  /** B35 众数 13.0、地板 13.0@97%：13.5 落在核心区间边缘（≤ 众数+0.5） */
+  function jumpScenario() {
     const jumpKey = [...LEVEL_JUMP_CHARTS].find((k) => k.endsWith('-3'))
     expect(jumpKey).toBeDefined()
     const jumpId = Number(jumpKey!.split('-')[0])
-    expect(isLevelJumpChart(jumpId, 3)).toBe(true)
-
-    // B35 众数 13.0、地板 13.0@97%：13.5 落在核心区间边缘（≤ 众数+0.5），
-    // 按普通逻辑会被当成核心候选
     const best35 = [
       ...Array.from({ length: 34 }, (_, i) => entry(2000 + i, 13.0, 100.0)),
       entry(2100, 13.0, 97.0),
     ]
     const songs = new Map([[jumpId, song(jumpId, 13.5)]])
+    return { jumpId, songs, b50: b50Of(best35, []) }
+  }
 
-    const { suggestions } = computePushSuggestions(b50Of(best35, []), songs)
-    const hit = suggestions.find((s) => s.songId === jumpId)
+  it('名单内且当前拟合确实偏高 → 只出现在填充段并标记 levelJump', () => {
+    const { jumpId, songs, b50 } = jumpScenario()
+    expect(isLevelJumpChart(jumpId, 3)).toBe(true)
+
+    const res = computePushSuggestions(b50, songs, { getStats: () => statOf(13.8) })
+    const hit = res.suggestions.find((s) => s.songId === jumpId)
 
     expect(hit).toBeDefined()
     expect(hit!.fill).toBe(true)
     expect(hit!.levelJump).toBe(true)
+  })
+
+  it('名单内但拟合已回归（水分）→ 按普通候选处理，不降权', () => {
+    const { jumpId, songs, b50 } = jumpScenario()
+    expect(isLevelJumpChart(jumpId, 3)).toBe(true)
+
+    // 拟合 13.1（比官标 13.5 低 0.4）：旧数据已回归，属于水分谱
+    const res = computePushSuggestions(b50, songs, { getStats: () => statOf(13.1) })
+    const hit = res.suggestions.find((s) => s.songId === jumpId)
+
+    expect(hit).toBeDefined()
+    expect(hit!.fill).toBeFalsy()
+    expect(hit!.levelJump).toBeFalsy()
   })
 })

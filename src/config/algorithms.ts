@@ -263,6 +263,13 @@ export const FILL_LEVEL_ABOVE_MODE = 0.9
 export const FILL_TARGET_TOLERANCE = 0.3
 
 /**
+ * 跳级谱降权门槛：当前拟合定数比官标高至少这么多才降权。
+ * 名单只记录「历史上升过档」，数据可能已经回归——回归后（甚至变成水分）
+ * 就不该再按「拟合虚高」处理，否则会出现「拟合更低却排在低收益推荐里」。
+ */
+export const LEVEL_JUMP_FIT_GAP = 0.2
+
+/**
  * 预测玩家水平时的有效成绩下限。
  *
  * 低于此值的记录多半是初见、试玩或中途放弃，不代表能力。

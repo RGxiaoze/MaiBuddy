@@ -118,7 +118,7 @@ if (idCol === undefined || diffCol === undefined) {
   process.exit(1)
 }
 
-const hits = new Map() // key → 变化描述
+const hits = new Map() // key → { desc, direction }
 
 for (const row of rows.slice(1)) {
   if (row.length <= diffCol) continue
@@ -139,18 +139,32 @@ for (const row of rows.slice(1)) {
     if (Math.abs(cur.value - prev.value) < 1e-9) continue
     if (Math.max(prev.value, cur.value) < MIN_LEVEL) continue
     if (tierOf(prev.value) === tierOf(cur.value)) continue
-    hits.set(`${songId}-${levelIndex}`, `${prev.year} ${prev.value} → ${cur.year} ${cur.value}`)
+    // 方向很重要：升档（13.9→14.0）才会让旧成绩按低一档产生、拟合虚高；
+    // 降档（14.7→14.6）相反，旧成绩按高一档打，拟合理应偏低（水分）
+    const direction = cur.value > prev.value ? 'up' : 'down'
+    hits.set(`${songId}-${levelIndex}`, {
+      desc: `${prev.year} ${prev.value} → ${cur.year} ${cur.value}`,
+      direction,
+    })
     break
   }
 }
 
-const keys = [...hits.keys()].sort()
+const allKeys = [...hits.keys()].sort()
 
 if (DRY_RUN) {
-  console.log(`命中 ${keys.length} 条跳级谱面（${FIRST_YEAR} 年起算）`)
-  for (const key of keys.slice(0, 10)) console.log(`  ${key}  ${hits.get(key)}`)
+  const up = allKeys.filter((k) => hits.get(k).direction === 'up').length
+  console.log(`命中 ${allKeys.length} 条（${FIRST_YEAR} 年起算）：升档 ${up} 条 / 降档 ${allKeys.length - up} 条`)
+  for (const key of allKeys.slice(0, 10)) {
+    const h = hits.get(key)
+    console.log(`  ${key}  [${h.direction}] ${h.desc}`)
+  }
   process.exit(0)
 }
+
+// 只收升档：升档（13.9→14.0）会让旧成绩按低一档产生、拟合虚高；
+// 降档（14.7→14.6）相反，旧成绩按高一档打，拟合理应偏低（属于水分，该优先推）。
+const keys = allKeys.filter((k) => hits.get(k).direction === 'up')
 
 // ---- 写出 ----
 
@@ -160,10 +174,12 @@ const banner = `// ============================================================
 // 生成：node scripts/gen-level-jumps.mjs
 // 判定：档位标签 = 小数 ≥ .7 记作 N+，否则记 N；${FIRST_YEAR} 年起相邻年度
 // 快照档位不同即算跳级（2021 年那次全库大调整不计）。
+// **只收升档**：降档（14.7→14.6）的旧成绩按高一档打，拟合理应偏低，
+// 属于水分谱而非虚高，不该按这里降权。
 //
 // 这些谱面在定数跨档前被大量玩家当低一档打，跨档后旧成绩让拟合定数偏高；
-// 冷门曲数据回归更慢。因此它们不参与核心推荐，只在填充段末尾出现，
-// 并在卡片上标注「定数调整，拟合可能偏高」。
+// 冷门曲数据回归更慢。算法里还会再要求「当前 fit_diff 确实偏高」才降权，
+// 名单只负责筛出「曾经升过档」的谱面。
 // ============================================================
 
 /** key 格式：\`\${songId}-\${levelIndex}\` */
@@ -171,11 +187,11 @@ export const LEVEL_JUMP_CHARTS: ReadonlySet<string> = new Set([
 ${keys.map((k) => `  '${k}',`).join('\n')}
 ])
 
-/** 该谱面是否在 ${FIRST_YEAR} 年后的定数调整中跨过档 */
+/** 该谱面是否在 ${FIRST_YEAR} 年后的定数调整中升过档 */
 export function isLevelJumpChart(songId: number, levelIndex: number): boolean {
   return LEVEL_JUMP_CHARTS.has(\`\${songId}-\${levelIndex}\`)
 }
 `
 
 writeFileSync(OUTPUT, banner, 'utf-8')
-console.log(`✓ 写出 ${keys.length} 条 → ${OUTPUT}`)
+console.log(`✓ 写出 ${keys.length} 条（升档）→ ${OUTPUT}`)

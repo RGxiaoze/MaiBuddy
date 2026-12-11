@@ -20,6 +20,7 @@ import {
   RECOMMEND_CAP_ABOVE_MODE, RECOMMEND_CAP_SIMPLE_ABOVE_MODE, SIMPLE_FIT_DIFF_GAP, SIMPLE_TARGET_FLOOR,
   EARLY_VERSION_MAX, PREDICT_MIN_ACH,
   FILL_MIN_ACH, FILL_LEVEL_ABOVE_POOL, FILL_LEVEL_ABOVE_MODE, FILL_TARGET_TOLERANCE,
+  LEVEL_JUMP_FIT_GAP,
 } from '@/config/algorithms'
 
 // ---- Types ----
@@ -538,15 +539,19 @@ export function computePushSuggestions(
       // 调用方在核心推荐不够时会用 1.6、2.0 再各算一轮补足。
       const stretch = (isNew ? TYPICAL_STRETCH_B15 : TYPICAL_STRETCH) * stretchScale
 
-      // 「跳级」谱面不参与核心推荐：定数跨档后旧成绩让拟合定数虚高，
-      // 只放到填充段（并在段内排到末尾）。
+      // 「跳级」谱面（升过档）**且当前拟合确实偏高**时，才不参与核心推荐：
+      // 名单只记录历史，数据可能已经回归；拟合不高的谱按普通候选处理。
       if (!inB50.has(key) && isLevelJumpChart(song.id, diff.levelIndex)) {
-        const fill = tryFill(song, diff, lv, key, isNew, isEarlyChart)
-        if (fill) {
-          fill.levelJump = true
-          fillCandidates.push(fill)
+        const jumpStats = getStats?.(song.id, diff.level)
+        const jumpDelta = jumpStats?.fitDiff && jumpStats.fitDiff > 0 ? jumpStats.fitDiff - lv : 0
+        if (jumpDelta >= LEVEL_JUMP_FIT_GAP) {
+          const fill = tryFill(song, diff, lv, key, isNew, isEarlyChart)
+          if (fill) {
+            fill.levelJump = true
+            fillCandidates.push(fill)
+          }
+          continue
         }
-        continue
       }
 
       // Filter: in stretch zone OR already in B50
