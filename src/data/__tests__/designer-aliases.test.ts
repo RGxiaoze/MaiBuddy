@@ -95,6 +95,10 @@ describe('formatDesignerName', () => {
     expect(formatDesignerName('チャン@DP皆伝 vs シチミヘルツ')).toBe('チャン@DP皆伝 vs シチミヘルツ（チャン@DP皆伝 + 7.3Hz）')
     expect(formatDesignerName('チャン@DP皆伝 vs Jack')).toBe('チャン@DP皆伝 vs Jack（チャン@DP皆伝 + Jack）')
   })
+
+  it('「组合名（成员说明）」格式也展开：舞舞10年ズ（チャンとはっぴー）', () => {
+    expect(formatDesignerName('舞舞10年ズ（チャンとはっぴー）')).toBe('舞舞10年ズ（チャンとはっぴー）（チャン@DP皆伝 + はっぴー）')
+  })
 })
 
 describe('designerMatchesToken', () => {

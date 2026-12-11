@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "7de07ca",
+        "type": "feat",
+        "message": "补充 チャン@DP皆伝 的外号与合作名义",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "165d563",
         "type": "feat",
         "message": "补充谱师 あまくちジンジャー 的别名、合作名义与外号",
