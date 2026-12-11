@@ -101,6 +101,7 @@ function buildTheoreticalPools(songs: Song[]): {
 } {
   const oldPool: { levelValue: number }[] = []
   const newPool: { levelValue: number }[] = []
+  const latestVersion = latestVersionOf(songs)
 
   for (const song of songs) {
     if (song.id >= UTAGE_ID_THRESHOLD) continue
@@ -111,7 +112,7 @@ function buildTheoreticalPools(songs: Song[]): {
       }
     }
     if (bestLevelValue <= 0) continue
-    if (song.isNew) {
+    if (isCurrentVersionSong(song, latestVersion)) {
       newPool.push({ levelValue: bestLevelValue })
     } else {
       oldPool.push({ levelValue: bestLevelValue })
@@ -203,6 +204,7 @@ export function computeB50(scores: ScoreRecord[], songMap: Map<number, Song>): B
   }
 
   // Step 2: build B50 entries, computing per-chart rating
+  const latestVersion = latestVersionOf(songMap.values())
   const entries: B50Entry[] = []
   for (const s of bestByChart.values()) {
     const song = songMap.get(s.songId)
@@ -231,7 +233,7 @@ export function computeB50(scores: ScoreRecord[], songMap: Map<number, Song>): B
       dxScore: s.dxScore,
       fcType: s.fcType,
       fsType: s.fsType,
-      isNew: song?.isNew ?? false,
+      isNew: song ? isCurrentVersionSong(song, latestVersion) : false,
     })
   }
 
@@ -263,4 +265,28 @@ export function computeB50(scores: ScoreRecord[], songMap: Map<number, Song>): B
     best15Total,
     totalRating: best35Total + best15Total,
   }
+}
+
+/**
+ * 曲库中的「当前版本号」（最高版本），0 表示无法判定。
+ *
+ * B15（新曲池）按版本号划分，而不是数据源的 `is_new` 布尔：布尔只是数据源的
+ * 一份快照，本地曲库缓存不刷新时会一直为 true —— 表现就是某个谱
+ * 「到了下个版本还留在 B15」。版本号是静态属性，曲库刷新后自然失效。
+ */
+export function latestVersionOf(songs: Iterable<Song>): number {
+  let latest = 0
+  for (const s of songs) {
+    if (s.version > latest) latest = s.version
+  }
+  return latest
+}
+
+/** 是否属于当前版本曲池（B15） */
+export function isCurrentVersionSong(song: Song, latestVersion: number): boolean {
+  // 数据源标了「新曲」还不够：本地曲库缓存不刷新时该标记会一直为 true，
+  // 表现就是某个谱「到了下个版本还留在 B15」。再要求版本号是曲库里的最新版本，
+  // 新版本数据一到，旧曲自然退出。
+  if (!song.isNew) return false
+  return latestVersion > 0 ? song.version >= latestVersion : true
 }

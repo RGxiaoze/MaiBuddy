@@ -6,7 +6,7 @@
 import type { ScoreRecord } from '@/db/database'
 import type { Song } from '@/types'
 import type { ChartStatSummary } from '@/services/statsService'
-import { type B50Result } from './b50'
+import { type B50Result, latestVersionOf, isCurrentVersionSong } from './b50'
 import { computeRating, minAchievementForRating, nextRankTargets } from './rating'
 import { classifyDifficulty, achievableTargetFor, typicalAchievement, TYPICAL_STRETCH, TYPICAL_STRETCH_B15, type LevelSample } from './difficultyTier'
 import { isChartExcluded } from '@/data/excluded-charts'
@@ -521,6 +521,8 @@ export function computePushSuggestions(
   }
 
   // 6. Scan song DB for candidates
+  // 新曲池（B15）按版本号判定：曲库最高版本即当前版本，见 isCurrentVersionSong
+  const latestVersion = latestVersionOf(songMap.values())
   const suggestions: PushSuggestion[] = []
   const seenChart = new Set<string>()
 
@@ -536,7 +538,7 @@ export function computePushSuggestions(
 
       const lv = diff.levelValue
       if (lv <= 0) continue
-      const isNew = song.isNew
+      const isNew = isCurrentVersionSong(song, latestVersion)
       /**
        * 早期曲（GreeN PLUS 及以前）的拟合异常率 10.4%，是后期 3.2% 的 3.3 倍。
        * 原因是早期制谱思路不规范、配置少见不规律，不是定数调整。

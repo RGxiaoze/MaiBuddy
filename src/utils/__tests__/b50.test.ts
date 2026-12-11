@@ -42,19 +42,35 @@ describe('computeB50', () => {
   })
 
   it('新曲和旧曲应分别分入两池', () => {
-    const scores = [
-      makeScore({ songId: 1, dxRating: 100, levelIndex: 0 }),
-      makeScore({ songId: 2, dxRating: 200, levelIndex: 0 }),
-    ]
     const songMap = new Map([
       [1, makeSong({ id: 1, isNew: false })],
       [2, makeSong({ id: 2, isNew: true })],
     ])
+    const scores = [
+      makeScore({ songId: 1, levelIndex: 3 }),
+      makeScore({ songId: 2, levelIndex: 3 }),
+    ]
     const result = computeB50(scores, songMap)
     expect(result.best35).toHaveLength(1)
     expect(result.best15).toHaveLength(1)
     expect(result.best35[0].songId).toBe(1)
     expect(result.best15[0].songId).toBe(2)
+  })
+
+  it('is_new 仍为 true 但版本落后于曲库最新版本时归入旧曲池', () => {
+    // 曲库已有更新版本（25000）：版本 24000 的曲即便 is_new 还标着 true，
+    // 也不该继续待在新曲池（B15）——否则「到了下个版本还留在 B15」
+    const songMap = new Map([
+      [1, makeSong({ id: 1, isNew: true, version: 24000 })],
+      [2, makeSong({ id: 2, isNew: true, version: 25000 })],
+    ])
+    const scores = [
+      makeScore({ songId: 1, levelIndex: 3 }),
+      makeScore({ songId: 2, levelIndex: 3 }),
+    ]
+    const result = computeB50(scores, songMap)
+    expect(result.best35.map((e) => e.songId)).toEqual([1])
+    expect(result.best15.map((e) => e.songId)).toEqual([2])
   })
 
   it('同谱面多条成绩应只保留最高达成率', () => {
