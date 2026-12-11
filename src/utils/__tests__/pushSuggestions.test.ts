@@ -378,6 +378,18 @@ describe('填充段', () => {
     expect(hit!.fill).toBe(true)
     expect(hit!.gains[0].targetAch).toBeGreaterThan(97)
   })
+
+  it('已有真实成绩超过目标时，填充段不再给虚高收益', () => {
+    // 13.8 落在核心区间外（> 众数 13.0 + 0.5 = 13.5），本地已 99.5%：
+    // 旧口径按池地板算会显示「+1 分」，实际打了不会涨
+    const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 13.0, 100.0))
+    const songs = new Map<number, Song>()
+    songs.set(700, song(700, 13.8))
+    const scores = [score(700, 13.8, 99.5)]
+
+    const res = computePushSuggestions(b50Of(best35, []), songs, { allScores: scores })
+    expect(res.suggestions.some((s) => s.songId === 700 && s.fill)).toBe(false)
+  })
 })
 
 // ---- 跳级谱面降权 ----

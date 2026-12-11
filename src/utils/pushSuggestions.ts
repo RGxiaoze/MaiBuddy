@@ -482,10 +482,13 @@ export function computePushSuggestions(
 
     const preciseAch = preciseScores.get(key)
     const targetRating = computeRating(lv, target)
-    // 真实成绩已达成目标 → 不再推荐（估计成绩不可靠，不参与这条判断）
-    if (preciseAch !== undefined && computeRating(lv, preciseAch) >= targetRating) return null
+    // 基准：池地板与「真实成绩」取高者。只用精确成绩 —— 估计值不是「已经打出的分」，
+    // 拿它扣减会让没打过的谱全部变 0 分，而它们正是填充段要补的位置。
+    const preciseRating = preciseAch !== undefined ? computeRating(lv, preciseAch) : 0
+    // 真实成绩已达目标 → 不再推荐
+    if (preciseRating >= targetRating) return null
 
-    const gain = targetRating - floorRating
+    const gain = targetRating - Math.max(floorRating, preciseRating)
     if (gain <= 0) return null
 
     const currentAch = preciseAch ?? predictAch(lv, key)
