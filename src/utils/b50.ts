@@ -6,6 +6,7 @@ import type { ScoreRecord } from '@/db/database'
 import type { Song } from '@/types'
 import type { DfScore } from '@/services/adapter'
 import { computeRating } from './rating'
+import { inferInstallYearFromVersion } from '@/data/versions'
 import { MAX_ACHIEVEMENTS, UTAGE_ID_THRESHOLD, B35_SIZE, B15_SIZE } from '@/config/algorithms'
 
 /** B50 result entry — best score for a single chart */
@@ -101,7 +102,7 @@ function buildTheoreticalPools(songs: Song[]): {
 } {
   const oldPool: { levelValue: number }[] = []
   const newPool: { levelValue: number }[] = []
-  const latestVersion = latestVersionOf(songs)
+  const latestYear = latestCnYearOf(songs)
 
   for (const song of songs) {
     if (song.id >= UTAGE_ID_THRESHOLD) continue
@@ -112,7 +113,7 @@ function buildTheoreticalPools(songs: Song[]): {
       }
     }
     if (bestLevelValue <= 0) continue
-    if (isCurrentVersionSong(song, latestVersion)) {
+    if (isCurrentVersionSong(song, latestYear)) {
       newPool.push({ levelValue: bestLevelValue })
     } else {
       oldPool.push({ levelValue: bestLevelValue })
@@ -204,7 +205,7 @@ export function computeB50(scores: ScoreRecord[], songMap: Map<number, Song>): B
   }
 
   // Step 2: build B50 entries, computing per-chart rating
-  const latestVersion = latestVersionOf(songMap.values())
+  const latestYear = latestCnYearOf(songMap.values())
   const entries: B50Entry[] = []
   for (const s of bestByChart.values()) {
     const song = songMap.get(s.songId)
@@ -233,7 +234,7 @@ export function computeB50(scores: ScoreRecord[], songMap: Map<number, Song>): B
       dxScore: s.dxScore,
       fcType: s.fcType,
       fsType: s.fsType,
-      isNew: song ? isCurrentVersionSong(song, latestVersion) : false,
+      isNew: song ? isCurrentVersionSong(song, latestYear) : false,
     })
   }
 
@@ -268,25 +269,39 @@ export function computeB50(scores: ScoreRecord[], songMap: Map<number, Song>): B
 }
 
 /**
- * 曲库中的「当前版本号」（最高版本），0 表示无法判定。
+ * 曲目的国服版本年度；无法判定时返回 0。
  *
- * B15（新曲池）按版本号划分，而不是数据源的 `is_new` 布尔：布尔只是数据源的
- * 一份快照，本地曲库缓存不刷新时会一直为 true —— 表现就是某个谱
- * 「到了下个版本还留在 B15」。版本号是静态属性，曲库刷新后自然失效。
+ * B15（新曲池）按**国服年度**划分，不看日服版本号：水鱼的 `from` 是日服版本名，
+ * 国服实装顺序与之不同，玩家关心的是国服版本。
  */
-export function latestVersionOf(songs: Iterable<Song>): number {
+export function cnVersionYearOf(song: Song): number {
+  return inferInstallYearFromVersion(song.version) ?? 0
+}
+
+/** 曲库中最新的国服版本年度，0 表示无法判定 */
+export function latestCnYearOf(songs: Iterable<Song>): number {
   let latest = 0
   for (const s of songs) {
-    if (s.version > latest) latest = s.version
+    const y = cnVersionYearOf(s)
+    if (y > latest) latest = y
   }
   return latest
 }
 
-/** 是否属于当前版本曲池（B15） */
-export function isCurrentVersionSong(song: Song, latestVersion: number): boolean {
-  // 数据源标了「新曲」还不够：本地曲库缓存不刷新时该标记会一直为 true，
-  // 表现就是某个谱「到了下个版本还留在 B15」。再要求版本号是曲库里的最新版本，
-  // 新版本数据一到，旧曲自然退出。
-  if (!song.isNew) return false
-  return latestVersion > 0 ? song.version >= latestVersion : true
+/**
+ * 是否属于新曲池（B15）。
+ *
+ * - **当前年度**的曲：全部纳入
+ * - **上一年度**的曲：仅当数据源仍把它标为新曲（`is_new`）时纳入
+ *   —— 这是版本切换的过渡期：新版本刚上线时，上一代的曲还在 B15 里；
+ *   平稳期 `is_new` 被置 false，B15 回落到单版本。
+ *
+ * 也因此，某个谱不会「到了下个版本还一直留在 B15」：年度落后两代即退出。
+ */
+export function isCurrentVersionSong(song: Song, latestYear: number): boolean {
+  const year = cnVersionYearOf(song)
+  if (!year || !latestYear) return song.isNew
+  if (year === latestYear) return true
+  if (year === latestYear - 1) return song.isNew
+  return false
 }

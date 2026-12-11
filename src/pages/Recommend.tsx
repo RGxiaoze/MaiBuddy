@@ -10,7 +10,7 @@ import { useSongStore } from '@/store/songStore'
 import { useScoreStore } from '@/store/scoreStore'
 import { usePlayerStore } from '@/store/playerStore'
 import { usePushSuggestions } from '@/hooks/usePushSuggestions'
-import { latestVersionOf, isCurrentVersionSong } from '@/utils/b50'
+import { latestCnYearOf, isCurrentVersionSong } from '@/utils/b50'
 import { loadVoteStats, getAllVoteStats, isVoteStatsLoaded, isVoteStatsFailed } from '@/services/voteService'
 import { getChartStats } from '@/services/statsService'
 import {
@@ -73,9 +73,9 @@ export default function Recommend() {
     return best
   }, [effectiveB50])
 
-  // 当前版本曲池 —— 按版本号判定（与 B15 池口径一致），版本一旦滞后玩家能一眼看出
+  // 当前版本曲池 —— 按国服年度判定（与 B15 池口径一致），版本一旦滞后玩家能一眼看出
   const newVersionInfo = useMemo(() => {
-    const latest = latestVersionOf(songs)
+    const latest = latestCnYearOf(songs)
     const newSongs = songs.filter(s => isCurrentVersionSong(s, latest))
     if (newSongs.length === 0) return null
     return { version: newSongs[0].from, count: newSongs.length }
