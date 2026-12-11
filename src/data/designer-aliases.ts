@@ -42,6 +42,8 @@ export const DESIGNER_ALIASES: Record<string, string> = {
   // （あまくちヘルツ 见「電光石火」MASTER；EL DiABLO 见「Apollo」MASTER）
   'EL DiABLO': 'あまくちジンジャー',
   'あまくちヘルツ': 'あまくちジンジャー',
+  // 「僕の檸檬本当上手」是 じゃこレモン 的整活署名
+  '僕の檸檬本当上手': 'じゃこレモン',
   // 数据里写作 “H”ack（全角引号），实际就是 Jack
   'Hack': 'Jack',
   'Hack underground': 'Jack',
@@ -73,6 +75,7 @@ export const COMBINED_DESIGNERS: Record<string, string[]> = {
   'チャン@DP皆伝 vs Jack': ['チャン@DP皆伝', 'Jack'],
   // 「组合名（成员说明）」格式：チャン = チャン@DP皆伝
   '舞舞10年ズ（チャンとはっぴー）': ['チャン@DP皆伝', 'はっぴー'],
+  'サファ太 vs じゃこレモン': ['サファ太', 'じゃこレモン'],
 }
 
 /** 归一化为常用名；未收录的原样返回（组合艺名也原样返回，不参与单人偏好统计） */
@@ -104,6 +107,11 @@ export const DESIGNER_NICKNAMES: Record<string, string> = {
   'happy': 'はっぴー',
   '甜口姜': 'あまくちジンジャー',
   'dp皆传': 'チャン@DP皆伝',
+  '阿玛莉莉丝': 'アマリリス',
+  '柠檬': 'じゃこレモン',
+  '味噌炸猪排侍': 'みそかつ侍',
+  '侍': 'みそかつ侍',
+  '鱼板君': 'カマボコ君',
   '杰克': 'Jack',
   '泸溪河': 'Luxizhel',
   'maistar': 'mai-Star',

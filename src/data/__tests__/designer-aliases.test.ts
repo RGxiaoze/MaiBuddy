@@ -128,6 +128,18 @@ describe('designerMatchesToken', () => {
     expect(designerMatchesToken('チャン@DP皆伝', 'dp皆传')).toBe(true)
   })
 
+  it('日本名谱师的外号与马甲', () => {
+    expect(matchDesignerNickname('阿玛莉莉丝')).toBe('アマリリス')
+    expect(designerMatchesToken('アマリリス', '阿玛莉莉丝')).toBe(true)
+    expect(designerMatchesToken('みそかつ侍', '味噌炸猪排侍')).toBe(true)
+    expect(designerMatchesToken('みそかつ侍', '侍')).toBe(true)
+    expect(designerMatchesToken('カマボコ君', '鱼板君')).toBe(true)
+    // 「僕の檸檬本当上手」是 じゃこレモン 的马甲
+    expect(normalizeDesignerName('僕の檸檬本当上手')).toBe('じゃこレモン')
+    expect(designerMatchesToken('じゃこレモン', '柠檬')).toBe(true)
+    expect(formatDesignerName('サファ太 vs じゃこレモン')).toBe('サファ太 vs じゃこレモン（サファ太 + じゃこレモン）')
+  })
+
   it('英文外号大小写不敏感', () => {
     expect(designerMatchesToken('はっぴー', 'Happy')).toBe(true)
     expect(designerMatchesToken('はっぴー', 'HAPPY')).toBe(true)
