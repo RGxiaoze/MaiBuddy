@@ -464,8 +464,10 @@ export function computePushSuggestions(
     if (lv > cap) return null
 
     const need = floorRating + 1
-    // 97% 都挤不进池子的直接跳过（廉价剪枝，避免为全库候选反解门槛）
-    if (computeRating(lv, FILL_MIN_ACH) < need) return null
+    // 满达成率都挤不进池子的直接跳过（廉价剪枝，避免为全库候选反解门槛）。
+    // 不能用 97% 剪枝：B15 只剩高分条目时地板极高，要打到 99%+ 才挤得进去，
+    // 这类「门槛高但仍能吃分」的谱正是填充段该补的。
+    if (computeRating(lv, MAX_ACHIEVEMENTS) < need) return null
     const tStar = minAchievementForRating(lv, need)
     if (tStar === null) return null
     const target = Math.min(MAX_ACHIEVEMENTS, Math.max(tStar, FILL_MIN_ACH))
@@ -598,7 +600,14 @@ export function computePushSuggestions(
         // 破顶依赖 fit_diff 判断「是否特简单」。样本不可信时 fit_diff 本身偏斜，
         // 不能据此越级 —— 这类谱仍可进普通候选（由上面的 capSimple 筛选），
         // 只是不参与破顶。此前对不可信样本无条件放行，导致 14.38 的谱被推到鸟。
-        if (!isSimpleChart(lv, stats?.fitDiff)) continue
+        if (!isSimpleChart(lv, stats?.fitDiff)) {
+          // 破顶被拒不等于不推：交给填充段评估（100.5% 能挤进池子就该补位，
+          // 挤不进由 tryFill 自己过滤）。否则「B15 只剩高分条目、14.9~15.0
+          // 的新曲全被破顶保护挡掉」会表现为列表只有一两条。
+          const fill = tryFill(song, diff, lv, key, isNew, isEarlyChart)
+          if (fill) fillCandidates.push(fill)
+          continue
+        }
         // 封顶与否看**实际定数**：拟合后已落回上限内的（如官标 13.9、拟合 13.5），
         // 对玩家来说就是一首 13.5 的歌，不该被压到鸟、拿不到本该到手的鸟加。
         if (effectiveLevel > capBase) targetCeiling = SIMPLE_TARGET_FLOOR

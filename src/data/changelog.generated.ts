@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "a79bfae",
+        "type": "feat",
+        "message": "收录组合署名「舞舞10年ズ（チャンとはっぴー）」",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "7de07ca",
         "type": "feat",
         "message": "补充 チャン@DP皆伝 的外号与合作名义",

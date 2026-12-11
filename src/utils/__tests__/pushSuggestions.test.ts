@@ -248,16 +248,18 @@ describe('推荐不越过舒适区上限', () => {
 
   it('B35 全在 13.5 时，不推荐 14.0 的谱', () => {
     const b50 = makeB50(13.5) // 众数 13.5 → 上限 13.8
-    const songs = new Map([
-      [5003, song(5003, 14.0)], // 越过上限
-      [5004, song(5004, 13.7)], // 落在上限内
-    ])
+    // 池内谱必须进 songMap，否则 B35 名额缺口会让填充段兜底（那是另一个用例）
+    const songs = new Map<number, Song>()
+    for (const e of b50.best35) songs.set(e.songId, song(e.songId, 13.5))
+    songs.set(5003, song(5003, 14.0)) // 越过上限
+    songs.set(5004, song(5004, 13.7)) // 落在上限内
 
     const { suggestions } = computePushSuggestions(b50, songs)
 
-    expect(suggestions.some((s) => s.songId === 5003)).toBe(false)
-    expect(suggestions.every((s) => s.levelValue <= 13.8)).toBe(true)
-    expect(suggestions.some((s) => s.songId === 5004)).toBe(true)
+    // 14.0 越过舒适区上限（13.8）：不得进入核心推荐，只能在填充段兜底时出现
+    const over = suggestions.filter((s) => s.songId === 5003)
+    expect(over.every((s) => s.fill)).toBe(true)
+    expect(suggestions.some((s) => s.songId === 5004 && !s.fill)).toBe(true)
   })
 })
 
@@ -350,6 +352,22 @@ describe('填充段', () => {
 
     const res = computePushSuggestions(b50Of(best35, best15), songs)
     expect(res.suggestions.filter((s) => s.fill)).toHaveLength(0)
+  })
+
+  it('B15 地板很高时，要打到 99% 以上才进池的谱仍可补位', () => {
+    // B15 只有 2 条 14.8（100.4% / 100.2%），地板分极高：
+    // 15.0 打 97% 进不去，必须打到约 99.5% 才挤得进 —— 这类谱不该被剪掉
+    const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 14.5, 100.0))
+    const best15 = [entry(100, 14.8, 100.4), entry(101, 14.8, 100.2)]
+    const songs = new Map<number, Song>()
+    songs.set(600, newSong(600, 15.0))
+
+    const res = computePushSuggestions(b50Of(best35, best15), songs)
+    const hit = res.suggestions.find((s) => s.songId === 600)
+
+    expect(hit).toBeDefined()
+    expect(hit!.fill).toBe(true)
+    expect(hit!.gains[0].targetAch).toBeGreaterThan(97)
   })
 })
 
