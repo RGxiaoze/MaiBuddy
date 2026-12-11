@@ -16,7 +16,7 @@ import {
   MAX_ACHIEVEMENTS, UTAGE_ID_THRESHOLD, B35_FALLBACK_LEVEL, B35_MODE_MIN_COUNT,
   SKIP_LOW_LEVEL, SKIP_LOW_ACH,
   SUGGESTION_SORT_TOLERANCE,
-  B15_SIZE, MAX_B15_SUGGESTIONS, MAX_B35_SUGGESTIONS,
+  B15_SIZE, MAX_B15_SUGGESTIONS, MAX_B35_SUGGESTIONS, MAX_ESTIMATED_PER_POOL,
   RECOMMEND_CAP_ABOVE_MODE, RECOMMEND_CAP_SIMPLE_ABOVE_MODE, SIMPLE_FIT_DIFF_GAP, SIMPLE_TARGET_FLOOR,
   EARLY_VERSION_MAX, PREDICT_MIN_ACH,
   FILL_MIN_ACH, FILL_LEVEL_ABOVE_POOL, FILL_LEVEL_ABOVE_MODE, FILL_TARGET_TOLERANCE,
@@ -258,7 +258,11 @@ function makeSuggestion(
   // 只跟地板比会漏掉一种情况：本地成绩已经打上去了，但 B50 还是旧快照
   // （在线查分与本地成绩不同步），于是「推到 100.0%」仍被算成有收益，
   // 而玩家当前已经是 100.5%。
-  const baseline = Math.max(floorRating, currentRating)
+  // 未打过的谱（estimated）用池地板当基准：它们还没在池里算分，
+  // 「打进池子」才是真实收益。用预测成绩扣减会让收益恒为 0（预测通常已接近水平）。
+  const baseline = precision === 'estimated'
+    ? floorRating
+    : Math.max(floorRating, currentRating)
   const gains: PushGain[] = targetLevels.map((targetAch) => {
     const cappedTarget = Math.min(ceiling, targetAch)
     const targetRating = computeRating(levelValue, Math.min(cappedTarget, MAX_ACHIEVEMENTS))
@@ -717,8 +721,14 @@ export function computePushSuggestions(
   }
 
   // 7. 按定数分档配额：低定数（靠近地板）优先，避免高收益的高定数谱垄断列表
-  const b35Pool = applyLevelQuota(suggestions.filter((s) => s.pool === 'b35'), MAX_B35_SUGGESTIONS, mode)
-  const b15Pool = applyLevelQuota(suggestions.filter((s) => s.pool === 'b15'), MAX_B15_SUGGESTIONS, mode)
+  // 未打过（estimated）的谱另设每池上限：收益从地板起算、数字偏大，不限流会挤掉
+  // 已有成绩的提升空间。
+  const limitEstimated = (list: PushSuggestion[]): PushSuggestion[] => {
+    let n = 0
+    return list.filter((s) => s.precision !== 'estimated' || ++n <= MAX_ESTIMATED_PER_POOL)
+  }
+  const b35Pool = limitEstimated(applyLevelQuota(suggestions.filter((s) => s.pool === 'b35'), MAX_B35_SUGGESTIONS, mode))
+  const b15Pool = limitEstimated(applyLevelQuota(suggestions.filter((s) => s.pool === 'b15'), MAX_B15_SUGGESTIONS, mode))
   suggestions.length = 0
   suggestions.push(...b35Pool, ...b15Pool)
 

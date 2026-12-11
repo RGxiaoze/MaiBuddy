@@ -314,6 +314,37 @@ describe('收益计算：目标不高于当前成绩时不得计分', () => {
     expect(hit).toBeDefined()
     expect(hit!.gains[2].ratingGain).toBeGreaterThan(0)
   })
+
+  it('未打过的谱（估计成绩）按池地板计算收益，不被预测成绩吃掉', () => {
+    // 34 条 13.0@100.5% + 地板 13.0@95%：预测值会接近 100.5%
+    const best35 = [
+      ...Array.from({ length: 34 }, (_, i) => entry(2000 + i, 13.0, 100.5)),
+      entry(2100, 13.0, 95.0),
+    ]
+    const songs = new Map([[5005, song(5005, 13.2)]])
+
+    const { suggestions } = computePushSuggestions(b50Of(best35, []), songs)
+    const hit = suggestions.find((s) => s.songId === 5005)
+
+    expect(hit).toBeDefined()
+    expect(hit!.precision).toBe('estimated')
+    // 若用预测成绩（100.5%）当基准，这里会是 0
+    expect(hit!.gains[2].ratingGain).toBeGreaterThan(0)
+  })
+
+  it('未打过的谱每池最多 5 条，不挤占已有成绩的名额', () => {
+    const b50 = makeB50(13.0)
+    const songs = new Map<number, Song>()
+    for (let i = 0; i < 8; i++) {
+      const id = 8000 + i
+      songs.set(id, song(id, 13.1 + i * 0.01))
+    }
+
+    const { suggestions } = computePushSuggestions(b50, songs)
+    const estimated = suggestions.filter((s) => s.pool === 'b35' && s.precision === 'estimated')
+
+    expect(estimated.length).toBeLessThanOrEqual(5)
+  })
 })
 
 // ---- 填充段：池子不满时补位 ----

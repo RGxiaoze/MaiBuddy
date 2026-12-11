@@ -61,6 +61,11 @@ export const MAX_PER_PHASE = 5
 /** 推分建议每池条数上限（B15 池本就小，B35 池按官方 35 条） */
 export const MAX_B15_SUGGESTIONS = 15
 export const MAX_B35_SUGGESTIONS = 35
+/**
+ * 每池「未打过（估计成绩）」推荐的上限。
+ * 这类谱的收益从池地板起算，数字偏大，不限流会把已有成绩的提升空间挤掉。
+ */
+export const MAX_ESTIMATED_PER_POOL = 5
 
 /** 练习推荐每级最多曲目数 */
 export const MAX_PRACTICE_PER_LEVEL = 2
