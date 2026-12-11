@@ -33,19 +33,20 @@ function bestTargetProgress(s: PushSuggestion): { current: number; target: numbe
   return { current: s.currentAchievements, target: s.gains[0].targetAch }
 }
 
-function PushGroup({ title, items, tagColor, defaultVisible, preserveOrder = false }: {
+function PushGroup({ title, items, tagColor, defaultVisible, fills = [] }: {
   title: string
   items: Array<{ s: PushSuggestion; maxGain: number }>
   tagColor: string
   /** 默认展开的条数，其余折叠在「展开全部」里 */
   defaultVisible: number
-  /** 保持算法给出的顺序（填充段按「进池成本」排序，不能按水分重排） */
-  preserveOrder?: boolean
+  /** 该池的低收益推荐（名额不满时补位），默认折叠在组内 */
+  fills?: Array<{ s: PushSuggestion; maxGain: number }>
 }) {
   const [showChallenging, setShowChallenging] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  const [showFills, setShowFills] = useState(false)
 
-  if (items.length === 0) return null
+  if (items.length === 0 && fills.length === 0) return null
 
   // 水分大的排前面（fitDelta 越小 = 越容易），同水分按收益降序
   const sorted = [...items].sort((a, b) => {
@@ -56,8 +57,8 @@ function PushGroup({ title, items, tagColor, defaultVisible, preserveOrder = fal
   // 有明显水分的直接展示，没水分的折叠——玩家一眼看到的是「好啃的」
   const strong = sorted.filter(i => (i.s.fitDelta ?? 0) <= -WATER_TAG_MIN)
   const weak = sorted.filter(i => (i.s.fitDelta ?? 0) > -WATER_TAG_MIN)
-  const mainList = preserveOrder ? items : (strong.length > 0 ? strong : weak)
-  const foldedList = preserveOrder ? [] : (strong.length > 0 ? weak : [])
+  const mainList = strong.length > 0 ? strong : weak
+  const foldedList = strong.length > 0 ? weak : []
 
   const renderCard = ({ s, maxGain }: { s: PushSuggestion; maxGain: number }) => {
     const notes: string[] = []
@@ -118,6 +119,23 @@ function PushGroup({ title, items, tagColor, defaultVisible, preserveOrder = fal
           )}
         </>
       )}
+
+      {fills.length > 0 && (
+        <>
+          <button
+            onClick={() => setShowFills(v => !v)}
+            className="w-full mt-2 flex items-center justify-center gap-1 py-2 rounded-md text-[11px] font-medium text-text-secondary bg-surface border border-border hover:border-primary hover:text-primary transition-colors cursor-pointer"
+          >
+            {showFills ? '收起' : `展开 ${fills.length} 条低收益推荐`}
+            <span>{showFills ? '▾' : '▸'}</span>
+          </button>
+          {showFills && (
+            <div className="space-y-2 mt-2">
+              {fills.map(renderCard)}
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }
@@ -137,13 +155,15 @@ export default function PushTab({ items, newVersion }: {
     )
   }
 
-  // 核心档与备选档分开：备选是「目标更激进」的那批，单独放在末尾；
-  // 填充段是「能吃分但收益有限」的高定数/难谱，独立成组并保持算法给出的顺序
+  // 核心档与备选档分开：备选是「目标更激进」的那批，单独放在末尾。
+  // 填充段（名额不满时补的低收益谱）挂在各自池分组内部折叠，不单独成组。
   const core = items.filter(i => (i.s.tier ?? 1) === 1 && !i.s.fill)
   const extended = items.filter(i => (i.s.tier ?? 1) > 1 && !i.s.fill)
   const fills = items.filter(i => i.s.fill)
   const b15 = core.filter(i => i.s.pool !== 'b35')
   const b35 = core.filter(i => i.s.pool === 'b35')
+  const b15Fills = fills.filter(i => i.s.pool !== 'b35')
+  const b35Fills = fills.filter(i => i.s.pool === 'b35')
 
   return (
     <div className="space-y-5">
@@ -171,17 +191,8 @@ export default function PushTab({ items, newVersion }: {
         ))}
       </div>
 
-      {poolFilter !== 'b35' && <PushGroup title="B15 池（新版本）" items={b15} tagColor="#B8A0E8" defaultVisible={5} />}
-      {poolFilter !== 'b15' && <PushGroup title="B35 池（旧版本）" items={b35} tagColor="#5BA4CF" defaultVisible={10} />}
-      {fills.length > 0 && (
-        <PushGroup
-          title="更多困难/低收益谱面"
-          items={fills}
-          tagColor="#94A3B8"
-          defaultVisible={5}
-          preserveOrder
-        />
-      )}
+      {poolFilter !== 'b35' && <PushGroup title="B15 池（新版本）" items={b15} fills={b15Fills} tagColor="#B8A0E8" defaultVisible={5} />}
+      {poolFilter !== 'b15' && <PushGroup title="B35 池（旧版本）" items={b35} fills={b35Fills} tagColor="#5BA4CF" defaultVisible={10} />}
       {extended.length > 0 && (
         <PushGroup
           title="更多备选（目标更激进）"

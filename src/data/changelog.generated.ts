@@ -19,6 +19,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "c4e0eef",
+        "type": "fix",
+        "message": "破顶被拒的谱与高门槛填充不再被直接丢弃",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
         "hash": "a79bfae",
         "type": "feat",
         "message": "收录组合署名「舞舞10年ズ（チャンとはっぴー）」",
