@@ -3,6 +3,7 @@ import { computePushSuggestions, applyLevelQuota, type PushSuggestion } from '..
 import { computeRating } from '../rating'
 import type { B50Entry, B50Result } from '../b50'
 import { LEVEL_JUMP_CHARTS, isLevelJumpChart } from '@/data/level-jump-charts'
+import type { ChartStatSummary } from '@/services/statsService'
 import type { Song } from '@/types'
 import type { ScoreRecord } from '@/db/database'
 
@@ -78,6 +79,14 @@ function b50Of(best35: B50Entry[], best15: B50Entry[]): B50Result {
   const t35 = best35.reduce((s, e) => s + e.dxRating, 0)
   const t15 = best15.reduce((s, e) => s + e.dxRating, 0)
   return { best35, best15, best35Total: t35, best15Total: t15, totalRating: t35 + t15 }
+}
+
+/** 只关心 fitDiff 的统计夹具 */
+function statOf(fitDiff: number): ChartStatSummary {
+  return {
+    avg: 99, stdDev: 1, sssRate: 0.1, sssPlusRate: 0.05, cumSssRate: 0.15, apRate: 0.01,
+    diffFromLevelAvg: 0, fitDiff, reliable: true,
+  }
 }
 
 /** 造一条只关心定数与收益的推荐，供配额测试用 */
@@ -248,16 +257,18 @@ describe('推荐不越过舒适区上限', () => {
 
   it('B35 全在 13.5 时，不推荐 14.0 的谱', () => {
     const b50 = makeB50(13.5) // 众数 13.5 → 上限 13.8
-    const songs = new Map([
-      [5003, song(5003, 14.0)], // 越过上限
-      [5004, song(5004, 13.7)], // 落在上限内
-    ])
+    // 池内谱必须进 songMap，否则 B35 名额缺口会让填充段兜底（那是另一个用例）
+    const songs = new Map<number, Song>()
+    for (const e of b50.best35) songs.set(e.songId, song(e.songId, 13.5))
+    songs.set(5003, song(5003, 14.0)) // 越过上限
+    songs.set(5004, song(5004, 13.7)) // 落在上限内
 
     const { suggestions } = computePushSuggestions(b50, songs)
 
-    expect(suggestions.some((s) => s.songId === 5003)).toBe(false)
-    expect(suggestions.every((s) => s.levelValue <= 13.8)).toBe(true)
-    expect(suggestions.some((s) => s.songId === 5004)).toBe(true)
+    // 14.0 越过舒适区上限（13.8）：不得进入核心推荐，只能在填充段兜底时出现
+    const over = suggestions.filter((s) => s.songId === 5003)
+    expect(over.every((s) => s.fill)).toBe(true)
+    expect(suggestions.some((s) => s.songId === 5004 && !s.fill)).toBe(true)
   })
 })
 
@@ -302,6 +313,37 @@ describe('收益计算：目标不高于当前成绩时不得计分', () => {
 
     expect(hit).toBeDefined()
     expect(hit!.gains[2].ratingGain).toBeGreaterThan(0)
+  })
+
+  it('未打过的谱（估计成绩）按池地板计算收益，不被预测成绩吃掉', () => {
+    // 34 条 13.0@100.5% + 地板 13.0@95%：预测值会接近 100.5%
+    const best35 = [
+      ...Array.from({ length: 34 }, (_, i) => entry(2000 + i, 13.0, 100.5)),
+      entry(2100, 13.0, 95.0),
+    ]
+    const songs = new Map([[5005, song(5005, 13.2)]])
+
+    const { suggestions } = computePushSuggestions(b50Of(best35, []), songs)
+    const hit = suggestions.find((s) => s.songId === 5005)
+
+    expect(hit).toBeDefined()
+    expect(hit!.precision).toBe('estimated')
+    // 若用预测成绩（100.5%）当基准，这里会是 0
+    expect(hit!.gains[2].ratingGain).toBeGreaterThan(0)
+  })
+
+  it('未打过的谱每池最多 5 条，不挤占已有成绩的名额', () => {
+    const b50 = makeB50(13.0)
+    const songs = new Map<number, Song>()
+    for (let i = 0; i < 8; i++) {
+      const id = 8000 + i
+      songs.set(id, song(id, 13.1 + i * 0.01))
+    }
+
+    const { suggestions } = computePushSuggestions(b50, songs)
+    const estimated = suggestions.filter((s) => s.pool === 'b35' && s.precision === 'estimated')
+
+    expect(estimated.length).toBeLessThanOrEqual(5)
   })
 })
 
@@ -351,30 +393,96 @@ describe('填充段', () => {
     const res = computePushSuggestions(b50Of(best35, best15), songs)
     expect(res.suggestions.filter((s) => s.fill)).toHaveLength(0)
   })
+
+  it('B15 地板很高时，要打到 99% 以上才进池的谱仍可补位', () => {
+    // B15 只有 2 条 14.8（100.4% / 100.2%），地板分极高：
+    // 15.0 打 97% 进不去，必须打到约 99.5% 才挤得进 —— 这类谱不该被剪掉
+    const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 14.5, 100.0))
+    const best15 = [entry(100, 14.8, 100.4), entry(101, 14.8, 100.2)]
+    const songs = new Map<number, Song>()
+    songs.set(600, newSong(600, 15.0))
+
+    const res = computePushSuggestions(b50Of(best35, best15), songs)
+    const hit = res.suggestions.find((s) => s.songId === 600)
+
+    expect(hit).toBeDefined()
+    expect(hit!.fill).toBe(true)
+    expect(hit!.gains[0].targetAch).toBeGreaterThan(97)
+  })
+
+  it('已有真实成绩超过目标时，填充段不再给虚高收益', () => {
+    // 13.8 落在核心区间外（> 众数 13.0 + 0.5 = 13.5），本地已 99.5%：
+    // 旧口径按池地板算会显示「+1 分」，实际打了不会涨
+    const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 13.0, 100.0))
+    const songs = new Map<number, Song>()
+    songs.set(700, song(700, 13.8))
+    const scores = [score(700, 13.8, 99.5)]
+
+    const res = computePushSuggestions(b50Of(best35, []), songs, { allScores: scores })
+    expect(res.suggestions.some((s) => s.songId === 700 && s.fill)).toBe(false)
+  })
+
+  it('已有成绩高于预测可达时，不被「可达」闸门卡死', () => {
+    // B15 地板 14.8@100.5% = 333：14.9 要打到约 99.8% 才进池。
+    // 玩家这首已打 99.46%，但 10 条 15.0@95% 把模型的「可达目标」拉到 95.5%
+    const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 14.5, 100.0))
+    const best15 = Array.from({ length: 15 }, (_, i) => entry(3000 + i, 14.8, 100.5))
+    const songs = new Map<number, Song>()
+    songs.set(11820, song(11820, 14.9))
+    const scores = [
+      score(11820, 14.9, 99.46),
+      ...Array.from({ length: 10 }, (_, i) => score(9100 + i, 15.0, 95.0)),
+    ]
+
+    const res = computePushSuggestions(b50Of(best35, best15), songs, {
+      allScores: scores,
+      getStats: () => statOf(15.142),
+    })
+    const hit = res.suggestions.find((s) => s.songId === 11820)
+
+    expect(hit).toBeDefined()
+    expect(hit!.fill).toBe(true)
+  })
 })
 
 // ---- 跳级谱面降权 ----
 
 describe('跳级谱面降权', () => {
-  it('本该进核心区间的跳级谱，只出现在填充段并标记 levelJump', () => {
+  /** B35 众数 13.0、地板 13.0@97%：13.5 落在核心区间边缘（≤ 众数+0.5） */
+  function jumpScenario() {
     const jumpKey = [...LEVEL_JUMP_CHARTS].find((k) => k.endsWith('-3'))
     expect(jumpKey).toBeDefined()
     const jumpId = Number(jumpKey!.split('-')[0])
-    expect(isLevelJumpChart(jumpId, 3)).toBe(true)
-
-    // B35 众数 13.0、地板 13.0@97%：13.5 落在核心区间边缘（≤ 众数+0.5），
-    // 按普通逻辑会被当成核心候选
     const best35 = [
       ...Array.from({ length: 34 }, (_, i) => entry(2000 + i, 13.0, 100.0)),
       entry(2100, 13.0, 97.0),
     ]
     const songs = new Map([[jumpId, song(jumpId, 13.5)]])
+    return { jumpId, songs, b50: b50Of(best35, []) }
+  }
 
-    const { suggestions } = computePushSuggestions(b50Of(best35, []), songs)
-    const hit = suggestions.find((s) => s.songId === jumpId)
+  it('名单内且当前拟合确实偏高 → 只出现在填充段并标记 levelJump', () => {
+    const { jumpId, songs, b50 } = jumpScenario()
+    expect(isLevelJumpChart(jumpId, 3)).toBe(true)
+
+    const res = computePushSuggestions(b50, songs, { getStats: () => statOf(13.8) })
+    const hit = res.suggestions.find((s) => s.songId === jumpId)
 
     expect(hit).toBeDefined()
     expect(hit!.fill).toBe(true)
     expect(hit!.levelJump).toBe(true)
+  })
+
+  it('名单内但拟合已回归（水分）→ 按普通候选处理，不降权', () => {
+    const { jumpId, songs, b50 } = jumpScenario()
+    expect(isLevelJumpChart(jumpId, 3)).toBe(true)
+
+    // 拟合 13.1（比官标 13.5 低 0.4）：旧数据已回归，属于水分谱
+    const res = computePushSuggestions(b50, songs, { getStats: () => statOf(13.1) })
+    const hit = res.suggestions.find((s) => s.songId === jumpId)
+
+    expect(hit).toBeDefined()
+    expect(hit!.fill).toBeFalsy()
+    expect(hit!.levelJump).toBeFalsy()
   })
 })

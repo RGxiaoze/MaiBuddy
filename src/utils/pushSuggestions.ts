@@ -6,7 +6,7 @@
 import type { ScoreRecord } from '@/db/database'
 import type { Song } from '@/types'
 import type { ChartStatSummary } from '@/services/statsService'
-import { type B50Result } from './b50'
+import { type B50Result, latestCnYearOf, isCurrentVersionSong } from './b50'
 import { computeRating, minAchievementForRating, nextRankTargets } from './rating'
 import { classifyDifficulty, achievableTargetFor, typicalAchievement, TYPICAL_STRETCH, TYPICAL_STRETCH_B15, type LevelSample } from './difficultyTier'
 import { isChartExcluded } from '@/data/excluded-charts'
@@ -16,10 +16,11 @@ import {
   MAX_ACHIEVEMENTS, UTAGE_ID_THRESHOLD, B35_FALLBACK_LEVEL, B35_MODE_MIN_COUNT,
   SKIP_LOW_LEVEL, SKIP_LOW_ACH,
   SUGGESTION_SORT_TOLERANCE,
-  B15_SIZE, MAX_B15_SUGGESTIONS, MAX_B35_SUGGESTIONS,
+  B15_SIZE, MAX_B15_SUGGESTIONS, MAX_B35_SUGGESTIONS, MAX_ESTIMATED_PER_POOL,
   RECOMMEND_CAP_ABOVE_MODE, RECOMMEND_CAP_SIMPLE_ABOVE_MODE, SIMPLE_FIT_DIFF_GAP, SIMPLE_TARGET_FLOOR,
   EARLY_VERSION_MAX, PREDICT_MIN_ACH,
   FILL_MIN_ACH, FILL_LEVEL_ABOVE_POOL, FILL_LEVEL_ABOVE_MODE, FILL_TARGET_TOLERANCE,
+  LEVEL_JUMP_FIT_GAP,
 } from '@/config/algorithms'
 
 // ---- Types ----
@@ -257,7 +258,11 @@ function makeSuggestion(
   // 只跟地板比会漏掉一种情况：本地成绩已经打上去了，但 B50 还是旧快照
   // （在线查分与本地成绩不同步），于是「推到 100.0%」仍被算成有收益，
   // 而玩家当前已经是 100.5%。
-  const baseline = Math.max(floorRating, currentRating)
+  // 未打过的谱（estimated）用池地板当基准：它们还没在池里算分，
+  // 「打进池子」才是真实收益。用预测成绩扣减会让收益恒为 0（预测通常已接近水平）。
+  const baseline = precision === 'estimated'
+    ? floorRating
+    : Math.max(floorRating, currentRating)
   const gains: PushGain[] = targetLevels.map((targetAch) => {
     const cappedTarget = Math.min(ceiling, targetAch)
     const targetRating = computeRating(levelValue, Math.min(cappedTarget, MAX_ACHIEVEMENTS))
@@ -464,8 +469,10 @@ export function computePushSuggestions(
     if (lv > cap) return null
 
     const need = floorRating + 1
-    // 97% 都挤不进池子的直接跳过（廉价剪枝，避免为全库候选反解门槛）
-    if (computeRating(lv, FILL_MIN_ACH) < need) return null
+    // 满达成率都挤不进池子的直接跳过（廉价剪枝，避免为全库候选反解门槛）。
+    // 不能用 97% 剪枝：B15 只剩高分条目时地板极高，要打到 99%+ 才挤得进去，
+    // 这类「门槛高但仍能吃分」的谱正是填充段该补的。
+    if (computeRating(lv, MAX_ACHIEVEMENTS) < need) return null
     const tStar = minAchievementForRating(lv, need)
     if (tStar === null) return null
     const target = Math.min(MAX_ACHIEVEMENTS, Math.max(tStar, FILL_MIN_ACH))
@@ -475,14 +482,19 @@ export function computePushSuggestions(
     const effectiveLevel = stats?.fitDiff && stats.fitDiff > 0 ? stats.fitDiff : lv
     // 个人在该定数能打到的目标；门槛明显超出它就不推（新手不该被推 15 级打八十几）
     const achievable = achievableTargetFor(effectiveLevel, mode, allSamples, b50Samples, key, TYPICAL_STRETCH)
-    if (target > achievable + FILL_TARGET_TOLERANCE) return null
-
+    // 玩家在这首谱打出的成绩是硬证据：预测可达若更低，以「成绩 + 0.5 拉伸」为准。
+    // 否则会出现「已经打了 99.46%，却被判定打不到 100%」这种自相矛盾的拒绝。
     const preciseAch = preciseScores.get(key)
+    const reachable = Math.max(achievable, preciseAch !== undefined ? preciseAch + 0.5 : 0)
+    if (target > reachable + FILL_TARGET_TOLERANCE) return null
     const targetRating = computeRating(lv, target)
-    // 真实成绩已达成目标 → 不再推荐（估计成绩不可靠，不参与这条判断）
-    if (preciseAch !== undefined && computeRating(lv, preciseAch) >= targetRating) return null
+    // 基准：池地板与「真实成绩」取高者。只用精确成绩 —— 估计值不是「已经打出的分」，
+    // 拿它扣减会让没打过的谱全部变 0 分，而它们正是填充段要补的位置。
+    const preciseRating = preciseAch !== undefined ? computeRating(lv, preciseAch) : 0
+    // 真实成绩已达目标 → 不再推荐
+    if (preciseRating >= targetRating) return null
 
-    const gain = targetRating - floorRating
+    const gain = targetRating - Math.max(floorRating, preciseRating)
     if (gain <= 0) return null
 
     const currentAch = preciseAch ?? predictAch(lv, key)
@@ -509,6 +521,8 @@ export function computePushSuggestions(
   }
 
   // 6. Scan song DB for candidates
+  // 新曲池（B15）按国服年度判定：曲库最新年度即当前版本，见 isCurrentVersionSong
+  const latestYear = latestCnYearOf(songMap.values())
   const suggestions: PushSuggestion[] = []
   const seenChart = new Set<string>()
 
@@ -524,7 +538,7 @@ export function computePushSuggestions(
 
       const lv = diff.levelValue
       if (lv <= 0) continue
-      const isNew = song.isNew
+      const isNew = isCurrentVersionSong(song, latestYear)
       /**
        * 早期曲（GreeN PLUS 及以前）的拟合异常率 10.4%，是后期 3.2% 的 3.3 倍。
        * 原因是早期制谱思路不规范、配置少见不规律，不是定数调整。
@@ -536,15 +550,19 @@ export function computePushSuggestions(
       // 调用方在核心推荐不够时会用 1.6、2.0 再各算一轮补足。
       const stretch = (isNew ? TYPICAL_STRETCH_B15 : TYPICAL_STRETCH) * stretchScale
 
-      // 「跳级」谱面不参与核心推荐：定数跨档后旧成绩让拟合定数虚高，
-      // 只放到填充段（并在段内排到末尾）。
+      // 「跳级」谱面（升过档）**且当前拟合确实偏高**时，才不参与核心推荐：
+      // 名单只记录历史，数据可能已经回归；拟合不高的谱按普通候选处理。
       if (!inB50.has(key) && isLevelJumpChart(song.id, diff.levelIndex)) {
-        const fill = tryFill(song, diff, lv, key, isNew, isEarlyChart)
-        if (fill) {
-          fill.levelJump = true
-          fillCandidates.push(fill)
+        const jumpStats = getStats?.(song.id, diff.level)
+        const jumpDelta = jumpStats?.fitDiff && jumpStats.fitDiff > 0 ? jumpStats.fitDiff - lv : 0
+        if (jumpDelta >= LEVEL_JUMP_FIT_GAP) {
+          const fill = tryFill(song, diff, lv, key, isNew, isEarlyChart)
+          if (fill) {
+            fill.levelJump = true
+            fillCandidates.push(fill)
+          }
+          continue
         }
-        continue
       }
 
       // Filter: in stretch zone OR already in B50
@@ -598,7 +616,14 @@ export function computePushSuggestions(
         // 破顶依赖 fit_diff 判断「是否特简单」。样本不可信时 fit_diff 本身偏斜，
         // 不能据此越级 —— 这类谱仍可进普通候选（由上面的 capSimple 筛选），
         // 只是不参与破顶。此前对不可信样本无条件放行，导致 14.38 的谱被推到鸟。
-        if (!isSimpleChart(lv, stats?.fitDiff)) continue
+        if (!isSimpleChart(lv, stats?.fitDiff)) {
+          // 破顶被拒不等于不推：交给填充段评估（100.5% 能挤进池子就该补位，
+          // 挤不进由 tryFill 自己过滤）。否则「B15 只剩高分条目、14.9~15.0
+          // 的新曲全被破顶保护挡掉」会表现为列表只有一两条。
+          const fill = tryFill(song, diff, lv, key, isNew, isEarlyChart)
+          if (fill) fillCandidates.push(fill)
+          continue
+        }
         // 封顶与否看**实际定数**：拟合后已落回上限内的（如官标 13.9、拟合 13.5），
         // 对玩家来说就是一首 13.5 的歌，不该被压到鸟、拿不到本该到手的鸟加。
         if (effectiveLevel > capBase) targetCeiling = SIMPLE_TARGET_FLOOR
@@ -700,8 +725,14 @@ export function computePushSuggestions(
   }
 
   // 7. 按定数分档配额：低定数（靠近地板）优先，避免高收益的高定数谱垄断列表
-  const b35Pool = applyLevelQuota(suggestions.filter((s) => s.pool === 'b35'), MAX_B35_SUGGESTIONS, mode)
-  const b15Pool = applyLevelQuota(suggestions.filter((s) => s.pool === 'b15'), MAX_B15_SUGGESTIONS, mode)
+  // 未打过（estimated）的谱另设每池上限：收益从地板起算、数字偏大，不限流会挤掉
+  // 已有成绩的提升空间。
+  const limitEstimated = (list: PushSuggestion[]): PushSuggestion[] => {
+    let n = 0
+    return list.filter((s) => s.precision !== 'estimated' || ++n <= MAX_ESTIMATED_PER_POOL)
+  }
+  const b35Pool = limitEstimated(applyLevelQuota(suggestions.filter((s) => s.pool === 'b35'), MAX_B35_SUGGESTIONS, mode))
+  const b15Pool = limitEstimated(applyLevelQuota(suggestions.filter((s) => s.pool === 'b15'), MAX_B15_SUGGESTIONS, mode))
   suggestions.length = 0
   suggestions.push(...b35Pool, ...b15Pool)
 

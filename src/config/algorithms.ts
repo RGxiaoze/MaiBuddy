@@ -61,6 +61,11 @@ export const MAX_PER_PHASE = 5
 /** 推分建议每池条数上限（B15 池本就小，B35 池按官方 35 条） */
 export const MAX_B15_SUGGESTIONS = 15
 export const MAX_B35_SUGGESTIONS = 35
+/**
+ * 每池「未打过（估计成绩）」推荐的上限。
+ * 这类谱的收益从池地板起算，数字偏大，不限流会把已有成绩的提升空间挤掉。
+ */
+export const MAX_ESTIMATED_PER_POOL = 5
 
 /** 练习推荐每级最多曲目数 */
 export const MAX_PRACTICE_PER_LEVEL = 2
@@ -261,6 +266,13 @@ export const FILL_LEVEL_ABOVE_POOL = 0.3
 export const FILL_LEVEL_ABOVE_MODE = 0.9
 /** 填充段：进池门槛允许超出个人可达目标的余量（percent） */
 export const FILL_TARGET_TOLERANCE = 0.3
+
+/**
+ * 跳级谱降权门槛：当前拟合定数比官标高至少这么多才降权。
+ * 名单只记录「历史上升过档」，数据可能已经回归——回归后（甚至变成水分）
+ * 就不该再按「拟合虚高」处理，否则会出现「拟合更低却排在低收益推荐里」。
+ */
+export const LEVEL_JUMP_FIT_GAP = 0.2
 
 /**
  * 预测玩家水平时的有效成绩下限。

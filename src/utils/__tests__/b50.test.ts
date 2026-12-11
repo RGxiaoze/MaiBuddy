@@ -42,19 +42,31 @@ describe('computeB50', () => {
   })
 
   it('新曲和旧曲应分别分入两池', () => {
-    const scores = [
-      makeScore({ songId: 1, dxRating: 100, levelIndex: 0 }),
-      makeScore({ songId: 2, dxRating: 200, levelIndex: 0 }),
-    ]
     const songMap = new Map([
       [1, makeSong({ id: 1, isNew: false })],
       [2, makeSong({ id: 2, isNew: true })],
     ])
+    const scores = [
+      makeScore({ songId: 1, levelIndex: 3 }),
+      makeScore({ songId: 2, levelIndex: 3 }),
+    ]
     const result = computeB50(scores, songMap)
     expect(result.best35).toHaveLength(1)
     expect(result.best15).toHaveLength(1)
     expect(result.best35[0].songId).toBe(1)
     expect(result.best15[0].songId).toBe(2)
+  })
+
+  it('B15 按国服年度：当前年度全纳入，上一年度仅在 is_new 仍为 true 时保留', () => {
+    const songMap = new Map([
+      [1, makeSong({ id: 1, isNew: false, version: 900 })], // 国服 2025，已过期
+      [2, makeSong({ id: 2, isNew: true, version: 900 })],  // 国服 2025，过渡期仍在池内
+      [3, makeSong({ id: 3, isNew: true, version: 910 })],  // 国服 2026，当前年度
+    ])
+    const scores = [1, 2, 3].map((id) => makeScore({ songId: id, levelIndex: 3 }))
+    const result = computeB50(scores, songMap)
+    expect(result.best35.map((e) => e.songId)).toEqual([1])
+    expect(result.best15.map((e) => e.songId).sort()).toEqual([2, 3])
   })
 
   it('同谱面多条成绩应只保留最高达成率', () => {

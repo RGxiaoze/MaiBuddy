@@ -16,6 +16,11 @@ describe('normalizeDesignerName', () => {
     expect(normalizeDesignerName('緑風 犬三郎')).toBe('はっぴー')
   })
 
+  it('あまくちジンジャー：EL DiABLO / あまくちヘルツ 是同一人的不同名义', () => {
+    expect(normalizeDesignerName('EL DiABLO')).toBe('あまくちジンジャー')
+    expect(normalizeDesignerName('あまくちヘルツ')).toBe('あまくちジンジャー')
+  })
+
   it('サファ太的各写法归并', () => {
     expect(normalizeDesignerName('Safata.GHz')).toBe('サファ太')
     expect(normalizeDesignerName('safaTAmago')).toBe('サファ太')
@@ -80,6 +85,20 @@ describe('formatDesignerName', () => {
     expect(formatDesignerName('jacK on Phoenix')).toBe('jacK on Phoenix（Jack + 小鳥遊さん）')
     expect(formatDesignerName('red phoenix')).toBe('red phoenix（redarrow + 小鳥遊さん）')
   })
+
+  it('あまくちジンジャー的合作署名展开成员', () => {
+    expect(formatDesignerName('Jack vs あまくちジンジャー')).toBe('Jack vs あまくちジンジャー（Jack + あまくちジンジャー）')
+    expect(formatDesignerName('翠楼屋 vs あまくちジンジャー')).toBe('翠楼屋 vs あまくちジンジャー（サファ太 + あまくちジンジャー）')
+  })
+
+  it('チャン@DP皆伝的合作署名展开成员（シチミヘルツ 用常用名 7.3Hz）', () => {
+    expect(formatDesignerName('チャン@DP皆伝 vs シチミヘルツ')).toBe('チャン@DP皆伝 vs シチミヘルツ（チャン@DP皆伝 + 7.3Hz）')
+    expect(formatDesignerName('チャン@DP皆伝 vs Jack')).toBe('チャン@DP皆伝 vs Jack（チャン@DP皆伝 + Jack）')
+  })
+
+  it('「组合名（成员说明）」格式也展开：舞舞10年ズ（チャンとはっぴー）', () => {
+    expect(formatDesignerName('舞舞10年ズ（チャンとはっぴー）')).toBe('舞舞10年ズ（チャンとはっぴー）（チャン@DP皆伝 + はっぴー）')
+  })
 })
 
 describe('designerMatchesToken', () => {
@@ -104,6 +123,9 @@ describe('designerMatchesToken', () => {
     expect(designerMatchesToken('華火職人', '大国奏音')).toBe(true)
     expect(designerMatchesToken('mai-Star', 'maistar')).toBe(true)
     expect(designerMatchesToken('はっぴー', 'happy')).toBe(true)
+    expect(designerMatchesToken('あまくちヘルツ', '甜口姜')).toBe(true)
+    expect(designerMatchesToken('あまくちジンジャー', 'EL DiABLO')).toBe(true)
+    expect(designerMatchesToken('チャン@DP皆伝', 'dp皆传')).toBe(true)
   })
 
   it('英文外号大小写不敏感', () => {
@@ -126,6 +148,8 @@ describe('designerMatchesToken', () => {
 describe('matchDesignerNickname', () => {
   it('命中外号返回常用名，大小写不敏感', () => {
     expect(matchDesignerNickname('happy')).toBe('はっぴー')
+    expect(matchDesignerNickname('甜口姜')).toBe('あまくちジンジャー')
+    expect(matchDesignerNickname('dp皆传')).toBe('チャン@DP皆伝')
     expect(matchDesignerNickname('Happy')).toBe('はっぴー')
     expect(matchDesignerNickname('Maistar')).toBe('mai-Star')
   })

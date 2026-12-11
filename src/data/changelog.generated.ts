@@ -19,6 +19,41 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-11",
     "commits": [
       {
+        "hash": "c4e0eef",
+        "type": "fix",
+        "message": "破顶被拒的谱与高门槛填充不再被直接丢弃",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "a79bfae",
+        "type": "feat",
+        "message": "收录组合署名「舞舞10年ズ（チャンとはっぴー）」",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "7de07ca",
+        "type": "feat",
+        "message": "补充 チャン@DP皆伝 的外号与合作名义",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "165d563",
+        "type": "feat",
+        "message": "补充谱师 あまくちジンジャー 的别名、合作名义与外号",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "a101940",
+        "type": "feat",
+        "message": "定数跳级谱面降权并标注，避免拟合虚高曲抢占推荐",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
         "hash": "6fc087f",
         "type": "feat",
         "message": "推分排序改用「下一档收益」，三档目标随当前成绩动态化",

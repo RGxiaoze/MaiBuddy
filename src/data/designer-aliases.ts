@@ -38,6 +38,10 @@ export const DESIGNER_ALIASES: Record<string, string> = {
   // Phoenix 属于小鳥遊さん（含 -ZONE- / red 的合作署名见组合表）
   'Phoenix': '小鳥遊さん',
   'maimai TEAM DX': 'maimai TEAM',
+  // あまくちジンジャー：EL DiABLO / あまくちヘルツ 是同一人的不同名义
+  // （あまくちヘルツ 见「電光石火」MASTER；EL DiABLO 见「Apollo」MASTER）
+  'EL DiABLO': 'あまくちジンジャー',
+  'あまくちヘルツ': 'あまくちジンジャー',
   // 数据里写作 “H”ack（全角引号），实际就是 Jack
   'Hack': 'Jack',
   'Hack underground': 'Jack',
@@ -61,6 +65,14 @@ export const COMBINED_DESIGNERS: Record<string, string[]> = {
   '-ZONE-Phoenix': ['サファ太', '小鳥遊さん'],
   'jacK on Phoenix': ['Jack', '小鳥遊さん'],
   'red phoenix': ['redarrow', '小鳥遊さん'],
+  // あまくちジンジャー 的合作署名（翠楼屋 是サファ太的马甲，组合表统一用常用名）
+  '翠楼屋 vs あまくちジンジャー': ['サファ太', 'あまくちジンジャー'],
+  'Jack vs あまくちジンジャー': ['Jack', 'あまくちジンジャー'],
+  // チャン@DP皆伝 的合作署名（シチミヘルツ 归一为 7.3Hz，组合表统一用常用名）
+  'チャン@DP皆伝 vs シチミヘルツ': ['チャン@DP皆伝', '7.3Hz'],
+  'チャン@DP皆伝 vs Jack': ['チャン@DP皆伝', 'Jack'],
+  // 「组合名（成员说明）」格式：チャン = チャン@DP皆伝
+  '舞舞10年ズ（チャンとはっぴー）': ['チャン@DP皆伝', 'はっぴー'],
 }
 
 /** 归一化为常用名；未收录的原样返回（组合艺名也原样返回，不参与单人偏好统计） */
@@ -90,6 +102,8 @@ export const DESIGNER_NICKNAMES: Record<string, string> = {
   // 高频谱师的中文外号（用户提供）
   '哈皮': 'はっぴー',
   'happy': 'はっぴー',
+  '甜口姜': 'あまくちジンジャー',
+  'dp皆传': 'チャン@DP皆伝',
   '杰克': 'Jack',
   '泸溪河': 'Luxizhel',
   'maistar': 'mai-Star',
@@ -105,16 +119,27 @@ export const DESIGNER_NICKNAMES: Record<string, string> = {
   '大国奏音': '華火職人',
 }
 
-/** 外号索引：key 统一小写，实现大小写不敏感匹配 */
-const NICKNAME_INDEX = new Map(
-  Object.entries(DESIGNER_NICKNAMES).map(([name, primary]) => [canonicalKey(name).toLowerCase(), primary]),
-)
+/**
+ * 搜索词索引：外号 + 别名 key（马甲）→ 常用名。
+ * key 统一小写，实现大小写不敏感匹配。
+ *
+ * 别名表也要进索引：搜「EL DiABLO」应能命中 あまくちジンジャー 的全部谱面，
+ * 否则「同一人的不同名义」在搜索里不生效。外号优先，同名时别名不覆盖外号。
+ */
+const TERM_INDEX = new Map<string, string>()
+for (const [name, primary] of Object.entries(DESIGNER_NICKNAMES)) {
+  TERM_INDEX.set(canonicalKey(name).toLowerCase(), primary)
+}
+for (const [name, primary] of Object.entries(DESIGNER_ALIASES)) {
+  const key = canonicalKey(name).toLowerCase()
+  if (!TERM_INDEX.has(key)) TERM_INDEX.set(key, primary)
+}
 
-/** 按外号查常用名（大小写不敏感），未收录返回 null */
+/** 按外号/马甲查常用名（大小写不敏感），未收录返回 null */
 function lookupNickname(token: string): string | null {
   const key = canonicalKey((token ?? '').trim())
   if (!key) return null
-  return NICKNAME_INDEX.get(key.toLowerCase()) ?? null
+  return TERM_INDEX.get(key.toLowerCase()) ?? null
 }
 
 /**
