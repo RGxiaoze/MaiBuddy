@@ -7,7 +7,7 @@
 
 import type { Song, LevelIndex } from '@/types'
 import type { SearchField } from '@/store/songStore'
-import { matchDesignerNickname, isDesignerPrimaryName } from '@/data/designer-aliases'
+import { matchDesignerNickname, isDesignerPrimaryName, designerMatchesToken } from '@/data/designer-aliases'
 
 /** 谱师名是否有效（排除无谱师占位与旧缓存未归一化的 '-'） */
 function isValidDesigner(name: string | null | undefined): name is string {
@@ -17,7 +17,9 @@ function isValidDesigner(name: string | null | undefined): name is string {
 /** 某个谱面的谱师是否包含 token（大小写不敏感） */
 function designerMatches(token: string, designer: string | null | undefined): boolean {
   if (!isValidDesigner(designer)) return false
-  return designer.toLowerCase().includes(token.toLowerCase())
+  // 与搜索过滤同口径：原始署名 / 常用名 / 外号 / 马甲都能命中。
+  // 以前只做原始署名子串匹配，导致「搜得到但一个难度都不高亮」。
+  return designerMatchesToken(designer, token)
 }
 
 /**

@@ -38,6 +38,13 @@ describe('getMatchedLevels — 命中难度', () => {
     expect(getMatchedLevels(s, 'jack', ['designer'], [3])).toEqual([3])
   })
 
+  it('外号 / 马甲命中的难度也要标记（与过滤同口径）', () => {
+    const s = song(1, [diff(2, 'はっぴー'), diff(3, 'Jack')])
+    // 哈皮、happy 都指向 はっぴー；高亮不能只认原始署名
+    expect(getMatchedLevels(s, '哈皮', ['designer'])).toEqual([2])
+    expect(getMatchedLevels(s, 'happy', ['designer'])).toEqual([2])
+  })
+
   it('谱师占位符（"-" / "未知" / 空）不参与匹配', () => {
     const s = song(1, [diff(2, '-'), diff(3, '未知'), diff(4, '')])
     expect(getMatchedLevels(s, 'jack', ['designer'])).toEqual([])
