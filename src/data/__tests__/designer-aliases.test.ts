@@ -98,6 +98,7 @@ describe('formatDesignerName', () => {
 
   it('「组合名（成员说明）」格式也展开：舞舞10年ズ（チャンとはっぴー）', () => {
     expect(formatDesignerName('舞舞10年ズ（チャンとはっぴー）')).toBe('舞舞10年ズ（チャンとはっぴー）（チャン@DP皆伝 + はっぴー）')
+    expect(formatDesignerName('譜面-100号とはっぴー')).toBe('譜面-100号とはっぴー（譜面-100号 + はっぴー）')
   })
 })
 
