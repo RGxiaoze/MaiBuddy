@@ -482,9 +482,11 @@ export function computePushSuggestions(
     const effectiveLevel = stats?.fitDiff && stats.fitDiff > 0 ? stats.fitDiff : lv
     // 个人在该定数能打到的目标；门槛明显超出它就不推（新手不该被推 15 级打八十几）
     const achievable = achievableTargetFor(effectiveLevel, mode, allSamples, b50Samples, key, TYPICAL_STRETCH)
-    if (target > achievable + FILL_TARGET_TOLERANCE) return null
-
+    // 玩家在这首谱打出的成绩是硬证据：预测可达若更低，以「成绩 + 0.5 拉伸」为准。
+    // 否则会出现「已经打了 99.46%，却被判定打不到 100%」这种自相矛盾的拒绝。
     const preciseAch = preciseScores.get(key)
+    const reachable = Math.max(achievable, preciseAch !== undefined ? preciseAch + 0.5 : 0)
+    if (target > reachable + FILL_TARGET_TOLERANCE) return null
     const targetRating = computeRating(lv, target)
     // 基准：池地板与「真实成绩」取高者。只用精确成绩 —— 估计值不是「已经打出的分」，
     // 拿它扣减会让没打过的谱全部变 0 分，而它们正是填充段要补的位置。

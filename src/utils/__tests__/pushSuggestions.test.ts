@@ -421,6 +421,28 @@ describe('填充段', () => {
     const res = computePushSuggestions(b50Of(best35, []), songs, { allScores: scores })
     expect(res.suggestions.some((s) => s.songId === 700 && s.fill)).toBe(false)
   })
+
+  it('已有成绩高于预测可达时，不被「可达」闸门卡死', () => {
+    // B15 地板 14.8@100.5% = 333：14.9 要打到约 99.8% 才进池。
+    // 玩家这首已打 99.46%，但 10 条 15.0@95% 把模型的「可达目标」拉到 95.5%
+    const best35 = Array.from({ length: 35 }, (_, i) => entry(2000 + i, 14.5, 100.0))
+    const best15 = Array.from({ length: 15 }, (_, i) => entry(3000 + i, 14.8, 100.5))
+    const songs = new Map<number, Song>()
+    songs.set(11820, song(11820, 14.9))
+    const scores = [
+      score(11820, 14.9, 99.46),
+      ...Array.from({ length: 10 }, (_, i) => score(9100 + i, 15.0, 95.0)),
+    ]
+
+    const res = computePushSuggestions(b50Of(best35, best15), songs, {
+      allScores: scores,
+      getStats: () => statOf(15.142),
+    })
+    const hit = res.suggestions.find((s) => s.songId === 11820)
+
+    expect(hit).toBeDefined()
+    expect(hit!.fill).toBe(true)
+  })
 })
 
 // ---- 跳级谱面降权 ----
