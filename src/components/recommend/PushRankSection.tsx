@@ -39,7 +39,7 @@ function PushGroup({ title, items, tagColor, defaultVisible, fills = [] }: {
   tagColor: string
   /** 默认展开的条数，其余折叠在「展开全部」里 */
   defaultVisible: number
-  /** 该池的低收益推荐（名额不满时补位），默认折叠在组内 */
+  /** 该池的「更多困难/低收益谱面」（名额不满时补位），默认折叠在组内 */
   fills?: Array<{ s: PushSuggestion; maxGain: number }>
 }) {
   const [showChallenging, setShowChallenging] = useState(false)
@@ -126,7 +126,7 @@ function PushGroup({ title, items, tagColor, defaultVisible, fills = [] }: {
             onClick={() => setShowFills(v => !v)}
             className="w-full mt-2 flex items-center justify-center gap-1 py-2 rounded-md text-[11px] font-medium text-text-secondary bg-surface border border-border hover:border-primary hover:text-primary transition-colors cursor-pointer"
           >
-            {showFills ? '收起' : `展开 ${fills.length} 条低收益推荐`}
+            {showFills ? '收起' : `展开 ${fills.length} 条更多困难/低收益谱面`}
             <span>{showFills ? '▾' : '▸'}</span>
           </button>
           {showFills && (

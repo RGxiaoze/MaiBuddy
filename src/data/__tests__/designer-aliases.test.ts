@@ -98,6 +98,7 @@ describe('formatDesignerName', () => {
 
   it('「组合名（成员说明）」格式也展开：舞舞10年ズ（チャンとはっぴー）', () => {
     expect(formatDesignerName('舞舞10年ズ（チャンとはっぴー）')).toBe('舞舞10年ズ（チャンとはっぴー）（チャン@DP皆伝 + はっぴー）')
+    expect(formatDesignerName('譜面-100号とはっぴー')).toBe('譜面-100号とはっぴー（譜面-100号 + はっぴー）')
   })
 })
 
@@ -126,6 +127,19 @@ describe('designerMatchesToken', () => {
     expect(designerMatchesToken('あまくちヘルツ', '甜口姜')).toBe(true)
     expect(designerMatchesToken('あまくちジンジャー', 'EL DiABLO')).toBe(true)
     expect(designerMatchesToken('チャン@DP皆伝', 'dp皆传')).toBe(true)
+  })
+
+  it('日本名谱师的外号与马甲', () => {
+    expect(matchDesignerNickname('阿玛莉莉丝')).toBe('アマリリス')
+    expect(designerMatchesToken('アマリリス', '阿玛莉莉丝')).toBe(true)
+    expect(designerMatchesToken('みそかつ侍', '味噌炸猪排侍')).toBe(true)
+    expect(designerMatchesToken('みそかつ侍', '侍')).toBe(true)
+    expect(designerMatchesToken('カマボコ君', '鱼板君')).toBe(true)
+    expect(designerMatchesToken('すきやき奉行', '奉行')).toBe(true)
+    // 「僕の檸檬本当上手」是 じゃこレモン 的马甲
+    expect(normalizeDesignerName('僕の檸檬本当上手')).toBe('じゃこレモン')
+    expect(designerMatchesToken('じゃこレモン', '柠檬')).toBe(true)
+    expect(formatDesignerName('サファ太 vs じゃこレモン')).toBe('サファ太 vs じゃこレモン（サファ太 + じゃこレモン）')
   })
 
   it('英文外号大小写不敏感', () => {
