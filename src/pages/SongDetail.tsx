@@ -18,6 +18,8 @@ import ScoreForm from '@/components/shared/ScoreForm'
 import RankPreviewDialog from '@/components/shared/RankPreviewDialog'
 import SongHeader from '@/components/song-detail/SongHeader'
 import ChartInfoCard from '@/components/song-detail/ChartInfoCard'
+import ChartDimsCard from '@/components/song-detail/ChartDimsCard'
+import { loadFeatures, getChartFeaturesLevels, isFeaturesLoaded } from '@/services/featureService'
 import RateDistribution from '@/components/song-detail/RateDistribution'
 import ScoreList from '@/components/song-detail/ScoreList'
 import { loadStats, getChartStats, getLevelAvg, getFitDiffAvg, getOfficialLevelAvg, getStdevLevel, computeSssFitDiff, computeSssFitDiffRaw, type RateMetric } from '@/services/statsService'
@@ -135,6 +137,17 @@ export default function SongDetail() {
     : []
   const currentDiff = allDiffs.find((d) => d.levelIndex === selectedLevel) as ChartDifficulty | undefined
 
+  // 五维特征（10 档）：特征数据按需加载
+  const [featuresReady, setFeaturesReady] = useState(isFeaturesLoaded())
+  useEffect(() => {
+    if (!isFeaturesLoaded()) loadFeatures().then(() => setFeaturesReady(true)).catch(() => {})
+  }, [])
+  const dimLevels = useMemo(() => {
+    if (!featuresReady || !song || !currentDiff) return null
+    const isDx = !!(song.difficulties as any).dx
+    return getChartFeaturesLevels(song.title, currentDiff.levelIndex, song.id, isDx)
+  }, [featuresReady, song, currentDiff])
+
   // Detect paired song (same title+artist+bpm, different type)
   const pairedSong = useMemo(() => {
     if (!song) return undefined
@@ -218,6 +231,7 @@ export default function SongDetail() {
       sssPlusFit: chartStats.fitDiff,
       sampleCount: chartStats.sampleCount,
       levelChartCount: officialLevelAvg?.chartCount,
+      installYear: chartStats.installYear ?? null,
     })
   }, [chartStats, currentDiff, sssFit, officialLevelAvg])
 
@@ -332,6 +346,9 @@ export default function SongDetail() {
           songVersion={song?.version ?? 0}
         />
       )}
+
+      {/* 五维特征（10 档数值） */}
+      {dimLevels && <ChartDimsCard levels={dimLevels} />}
 
       {/* 全服水平（已拆到 RateDistribution） */}
       <RateDistribution

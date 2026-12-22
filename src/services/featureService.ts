@@ -22,6 +22,10 @@ interface FeatureEntry {
       technique: number
     }
     normalized: DimensionScores
+    /** 10 档数值（分位切分，非 Basic 池） */
+    levels?: DimensionScores
+    /** 配置特征标签（P80 阈值） */
+    tags?: string[]
     meta: {
       longestNoRest: number
       restRatio: number
@@ -180,6 +184,46 @@ export function getChartFeatures(
     }
   }
 
+  return null
+}
+
+/**
+ * 配置特征标签（星星复合 / 扫键 / Touch多 / 星星多 / 节奏复杂）。
+ */
+export function getChartTags(
+  songTitle: string,
+  levelIndex: number,
+  songId?: number,
+  isDx?: boolean,
+): string[] | null {
+  const entry = findFeatureEntry(songTitle, songId, isDx)
+  if (!entry) return null
+
+  for (const [diffKey, diffData] of Object.entries(entry.difficulties)) {
+    const inoteId = parseInt(diffKey.replace('lv_', ''))
+    const li = inoteToLevelIndex(inoteId)
+    if (li === levelIndex) return diffData.tags ?? []
+  }
+  return null
+}
+
+/**
+ * 10 档数值（分位切分，非 Basic 池）；数据缺 levels 时返回 null。
+ */
+export function getChartFeaturesLevels(
+  songTitle: string,
+  levelIndex: number,
+  songId?: number,
+  isDx?: boolean,
+): DimensionScores | null {
+  const entry = findFeatureEntry(songTitle, songId, isDx)
+  if (!entry) return null
+
+  for (const [diffKey, diffData] of Object.entries(entry.difficulties)) {
+    const inoteId = parseInt(diffKey.replace('lv_', ''))
+    const li = inoteToLevelIndex(inoteId)
+    if (li === levelIndex) return diffData.levels ?? null
+  }
   return null
 }
 

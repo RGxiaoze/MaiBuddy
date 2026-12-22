@@ -12,6 +12,7 @@ import { LEVEL_INDEX_MAP } from '@/data/constants'
 import { VERSION_ORDER } from '@/data/versions'
 import { isInstallYearLoaded, loadInstallYear } from '@/services/installYearService'
 import { isStatsLoaded, loadStats, getMaxFitDiffValue } from '@/services/statsService'
+import { isFeaturesLoaded, loadFeatures } from '@/services/featureService'
 import { buildLevelValueGroups, isLevelValueRangeValid } from '@/utils/levelRange'
 import type { FitDiffSource } from '@/types'
 
@@ -24,6 +25,9 @@ const FIT_SOURCES: { value: FitDiffSource; label: string; hint: string }[] = [
 /** 等级标签排序权重："13" → 13，"13+" → 13.5 */
 const levelWeight = (level: string) => parseFloat(level) + (level.endsWith('+') ? 0.5 : 0)
 
+/** 配置特征标签（与 scripts/extract-features.ts 的 P80 标签同名） */
+const FEATURE_TAGS = ['星星复合', '扫键', 'Touch多', '星星多', '节奏复杂']
+
 export default function SongFilterPanel() {
   const songs = useSongStore((s) => s.songs)
   const advancedFilters = useSongStore((s) => s.advancedFilters)
@@ -33,6 +37,18 @@ export default function SongFilterPanel() {
 
   // 版本筛选依赖实装年数据（DX 时代用国服版本名）。
   // 曲库页不会调用 loadStats，必须在这里主动加载，否则会回退到日服版本名。
+  // 配置特征标签依赖五维特征数据（simai_features）；加载完成后重算列表
+  const [featuresReady, setFeaturesReady] = useState(isFeaturesLoaded())
+  useEffect(() => {
+    if (featuresReady) return
+    loadFeatures().then(() => {
+      if (isFeaturesLoaded()) {
+        setFeaturesReady(true)
+        bumpStatsEpoch()
+      }
+    })
+  }, [featuresReady, bumpStatsEpoch])
+
   const [yearReady, setYearReady] = useState(isInstallYearLoaded())
   useEffect(() => {
     if (yearReady) return
@@ -301,6 +317,16 @@ export default function SongFilterPanel() {
             onChange={(next) => setAdvancedFilters({
               difficultyLevels: next.length > 0 ? next.map(Number) : undefined,
             })}
+          />
+        </label>
+
+        <label className="flex flex-col gap-1 text-xs text-text-secondary">
+          特征
+          <MultiSelect
+            placeholder={featuresReady ? '全部特征' : '加载中…'}
+            options={FEATURE_TAGS.map((t) => ({ value: t, label: t }))}
+            selected={advancedFilters.featureTags ?? []}
+            onChange={(next) => setAdvancedFilters({ featureTags: next.length > 0 ? next : undefined })}
           />
         </label>
 
