@@ -19,6 +19,20 @@ export const CHANGELOG: ChangelogEntry[] = [
     "date": "2026-12-22",
     "commits": [
       {
+        "hash": "a34d657",
+        "type": "fix",
+        "message": "详情页封面在图片缓存命中时被重置为透明",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "f3608ef",
+        "type": "fix",
+        "message": "补齐舞萌 DX 2027 新曲的本地曲绘缩略图",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
         "hash": "a51f26d",
         "type": "fix",
         "message": "定数变化折线图纵轴重复刻度",
