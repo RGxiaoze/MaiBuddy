@@ -57,6 +57,9 @@ export default function LevelHistoryChart({ series, className }: LevelHistoryCha
       yAxis: {
         type: 'value' as const,
         scale: true,
+        // 定数通常只在小数点后两位内变动，不设最小间隔时 ECharts 会按 ~0.03 切刻度，
+        // 再经 toFixed(1) 四舍五入会出现「14.5 / 14.5 / 14.5 / 14.4 …」的重复标签
+        minInterval: 0.1,
         axisLabel: { color: '#888', fontSize: 11, formatter: (v: number) => v.toFixed(1) },
         splitLine: { lineStyle: { color: 'rgba(91,164,207,0.12)' } },
       },
