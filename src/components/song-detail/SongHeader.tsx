@@ -5,7 +5,7 @@
 // （showAllAliases）是纯展示状态，只服务于本组件，随之一并移入。
 // ============================================================
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { getCoverUrl, LEVEL_INDEX_MAP, LEVEL_LABELS } from '@/data/constants'
@@ -38,9 +38,9 @@ export default function SongHeader({
   pairedSong,
 }: SongHeaderProps) {
   const navigate = useNavigate()
-  const [coverLoaded, setCoverLoaded] = useState(false)
-  // 切换曲目时重置封面淡入：组件不会因 props 变化重新挂载，需要手动清
-  useEffect(() => { setCoverLoaded(false) }, [song.id])
+  // 记录已加载完成的曲目 id：切换曲目自然回到未加载；不能用 effect 重置，
+  // 否则缓存命中的图片会在 onLoad 之后被重置回 false，永远停在 opacity-0。
+  const [loadedCoverSongId, setLoadedCoverSongId] = useState<number | null>(null)
   const [showAllAliases, setShowAllAliases] = useState(false)
 
   // 当前难度是后来追加的：例如 2019 实装的曲目，2025 才补上 Re:MASTER。
@@ -64,8 +64,8 @@ export default function SongHeader({
           <img
             src={song.imageUrl}
             alt={song.title}
-            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${coverLoaded ? 'opacity-100' : 'opacity-0'}`}
-            onLoad={() => setCoverLoaded(true)}
+            className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${loadedCoverSongId === song.id ? 'opacity-100' : 'opacity-0'}`}
+            onLoad={() => setLoadedCoverSongId(song.id)}
             onError={(e) => {
               (e.target as HTMLImageElement).style.display = 'none'
             }}
