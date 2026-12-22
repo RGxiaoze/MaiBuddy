@@ -8,6 +8,7 @@
 import {
   TIER_FIT_SLOPE,
   TIER_FIT_R2,
+  TIER_FIT_YEAR_CORRECTION,
   SSS_FIT_R2,
   TIER_CONFIDENCE_HIGH,
   TIER_CONFIDENCE_MEDIUM,
@@ -70,6 +71,8 @@ export interface BuildTierRowsParams {
   sampleCount?: number
   /** 同定数档内谱面数 */
   levelChartCount?: number
+  /** 实装年（用于年度偏差校正；与 SSS/SSS+ 同源口径，缺省不校正） */
+  installYear?: number | null
 }
 
 const round2 = (v: number): number => Math.round(v * 100) / 100
@@ -125,9 +128,12 @@ export function buildTierRows(p: BuildTierRowsParams): TierRow[] {
     if (rate == null || levelRate == null) return { ...base, unavailable: 'no-data' }
 
     const confidence = confidenceOf(r2)
+    const correction = p.installYear != null
+      ? (TIER_FIT_YEAR_CORRECTION[key]?.[p.installYear] ?? 0)
+      : 0
     return {
       ...base,
-      fit: round2(p.officialLevelValue + slope * (rate - levelRate)),
+      fit: round2(p.officialLevelValue + slope * (rate - levelRate) + correction),
       confidence,
       weakRegression: confidence === 'low',
     }

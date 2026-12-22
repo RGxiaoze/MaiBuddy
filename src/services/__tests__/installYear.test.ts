@@ -7,6 +7,7 @@ import {
 import {
   FIT_DIFF_YEAR_CORRECTION,
   SSS_FIT_YEAR_CORRECTION,
+  TIER_FIT_YEAR_CORRECTION,
   EARLY_VERSION_MAX,
 } from '@/config/algorithms'
 
@@ -29,6 +30,7 @@ describe('拟合定数的版本校正常量', () => {
     expect(FIT_DIFF_YEAR_CORRECTION[2024]).toBe(0.11)
     expect(FIT_DIFF_YEAR_CORRECTION[2025]).toBe(0.15)
     expect(FIT_DIFF_YEAR_CORRECTION[2026]).toBe(0.26)
+    expect(FIT_DIFF_YEAR_CORRECTION[2027]).toBe(0.25)
   })
 
   it('偏差 <0.06 的年份不校正', () => {
@@ -39,9 +41,23 @@ describe('拟合定数的版本校正常量', () => {
   })
 
   it('SSS 口径的校正幅度小于 fit_diff（斜率更平）', () => {
-    expect(SSS_FIT_YEAR_CORRECTION[2025]).toBe(0.08)
+    expect(SSS_FIT_YEAR_CORRECTION[2025]).toBe(0.09)
     expect(SSS_FIT_YEAR_CORRECTION[2026]).toBe(0.15)
     expect(SSS_FIT_YEAR_CORRECTION[2026]!).toBeLessThan(FIT_DIFF_YEAR_CORRECTION[2026]!)
+    expect(SSS_FIT_YEAR_CORRECTION[2027]).toBe(0.14)
+    expect(SSS_FIT_YEAR_CORRECTION[2027]!).toBeLessThan(FIT_DIFF_YEAR_CORRECTION[2027]!)
+  })
+
+  it('分档完成率各档也按年度补齐校正', () => {
+    expect(TIER_FIT_YEAR_CORRECTION.ss![2026]).toBe(0.14)
+    expect(TIER_FIT_YEAR_CORRECTION.ssp![2026]).toBe(0.15)
+    expect(TIER_FIT_YEAR_CORRECTION.fc![2026]).toBe(0.05)
+    expect(TIER_FIT_YEAR_CORRECTION.ap![2026]).toBe(0.07)
+    expect(TIER_FIT_YEAR_CORRECTION.app![2026]).toBe(0.04)
+    expect(TIER_FIT_YEAR_CORRECTION.ss![2027]).toBe(0.12)
+    expect(TIER_FIT_YEAR_CORRECTION.ssp![2027]).toBe(0.14)
+    expect(TIER_FIT_YEAR_CORRECTION.ap![2027]).toBe(0.10)
+    expect(TIER_FIT_YEAR_CORRECTION.app![2027]).toBe(0.05)
   })
 
   it('2020 不校正：该年 Expert+ 的 1295 条里 1116 条是旧框移植老谱', () => {

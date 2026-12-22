@@ -31,6 +31,12 @@ describe('VERSION_ORDER', () => {
     expect(VERSION_ORDER.get('舞萌2025')).toBe(8060)
     expect(VERSION_ORDER.get('舞萌2026')).toBe(8070)
   })
+
+  it('2027 新版本 CiRCLE 映射到 920 / 舞萌DX 2027', () => {
+    expect(VERSION_ORDER.get('maimai でらっくす CiRCLE')).toBe(920)
+    expect(VERSION_ORDER.get('舞萌DX 2027')).toBe(8080)
+    expect(inferInstallYearFromVersion(920)).toBe(2027)
+  })
 })
 
 describe('inferInstallYearFromVersion — install-year 缺失时的兜底', () => {
