@@ -16,8 +16,118 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "date": "2026-12-22",
+    "commits": [
+      {
+        "hash": "a51f26d",
+        "type": "fix",
+        "message": "定数变化折线图纵轴重复刻度",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "f160784",
+        "type": "feat",
+        "message": "接入舞萌 DX 2027 版本并补齐各档定数年度校正",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "e03d37f",
+        "type": "feat",
+        "message": "重构谱面特征算法并接入 10 档与配置标签",
+        "label": "新功能",
+        "color": "green"
+      }
+    ]
+  },
+  {
     "date": "2026-12-11",
     "commits": [
+      {
+        "hash": "baf1c33",
+        "type": "feat",
+        "message": "收录合作署名「譜面-100号とはっぴー」",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "a1e2387",
+        "type": "feat",
+        "message": "补充 すきやき奉行 / ものくろっく 的中文外号",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "21e030f",
+        "type": "feat",
+        "message": "补充日本谱师的中文外号与马甲",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "733a3ac",
+        "type": "fix",
+        "message": "谱师搜索的难度高亮与过滤改用同一套匹配",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "ef9db8a",
+        "type": "fix",
+        "message": "填充段折叠按钮文案改回「更多困难/低收益谱面」",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "ecab702",
+        "type": "feat",
+        "message": "B15 池改按国服年度判定，新版本上线后自动覆盖两个大版本",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "0b95536",
+        "type": "fix",
+        "message": "新曲池（B15）判定加上版本校验，避免旧版本曲长期滞留",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "00a2510",
+        "type": "fix",
+        "message": "推荐列表不再按收益全局截断，B15 低收益条得以展示",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "0431d41",
+        "type": "fix",
+        "message": "填充段的「可达」闸门不再否决玩家已打出的成绩",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "4d28d15",
+        "type": "feat",
+        "message": "未打过的谱按池地板计收益，并给每池加 5 条上限",
+        "label": "新功能",
+        "color": "green"
+      },
+      {
+        "hash": "14f3f0b",
+        "type": "fix",
+        "message": "填充段收益基准改为 max(池地板, 真实成绩)",
+        "label": "修复",
+        "color": "amber"
+      },
+      {
+        "hash": "bdf0347",
+        "type": "fix",
+        "message": "跳级降权改为「历史升档 + 当前拟合偏高」双条件",
+        "label": "修复",
+        "color": "amber"
+      },
       {
         "hash": "c4e0eef",
         "type": "fix",
