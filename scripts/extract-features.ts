@@ -488,12 +488,28 @@ interface ExtractedFeatures {
   processingRaw: number
   staminaRaw: number
   burstRaw: number
+  burstPeakDensity: number
+  burstPeakEquivBpm: number
+  burstWindowDensity: number
   positioning5aRaw: number
   positioning5bRaw: number
+  posDistMean: number
+  posDistP90: number
+  posLargeShare: number
+  posJumpScoreP90: number
+  posJumpTopMean: number
+  posPeakDistRate: number
+  outOfComfortShare: number
   techPathRaw: number
   techCompositeRaw: number
   techSpecialRaw: number
   techRaw: number
+  rhythmComplexityRaw: number
+  starShare: number
+  touchShare: number
+  sweepSegments: number
+  sweepRate: number
+  starCompoundShare: number
   meta: {
     longestNoRest: number
     restRatio: number
@@ -505,6 +521,9 @@ interface ExtractedFeatures {
     touchTapFrames: number
     foldBackSegments: number
     timingChangeCount: number
+    nonBinaryTimeShare: number
+    subdivisionSwitchRate: number
+    familySwitchRate: number
     totalTime: number
   }
 }
@@ -722,6 +741,30 @@ function extractFeatures(
     ? highDensityBpms.reduce((s, v) => s + v, 0) / highDensityBpms.length
     : 0
 
+  const burstPeakDensity = framePatterns.reduce((m, fp) => Math.max(m, fp.density), 0)
+  const burstPeakEquivBpm = framePatterns.reduce((m, fp) => Math.max(m, fp.equivBpm), 0)
+
+  // 短窗峰值密度：滑动窗口 [0.25, 0.5, 1.0]s 内音符数 / 窗口长度 的最大值
+  let burstWindowDensity = 0
+  {
+    const bf = ncs.map((nc) => ({
+      t: nc.time,
+      n: nc.notes.reduce((s, n) => s + (n.type === 'touch' ? 0.5 : 1), 0),
+    }))
+    for (const W of [0.25, 0.5, 1.0]) {
+      let j = 0
+      let sum = 0
+      for (let i = 0; i < bf.length; i++) {
+        while (j < bf.length && bf[j].t < bf[i].t + W) {
+          sum += bf[j].n
+          j++
+        }
+        burstWindowDensity = Math.max(burstWindowDensity, sum / W)
+        sum -= bf[i].n
+      }
+    }
+  }
+
   // ---- Stamina (体力) ----
   let shoulderPool = 0
   let forearmPool = 0
@@ -741,6 +784,8 @@ function extractFeatures(
   // Re-run finger simulation for stamina (needs per-finger comfort zone info)
   fingers = initFingers()
   let staminaPrevTime = events[0].time
+  let comfortTotal = 0
+  let comfortOut = 0
 
   for (const ev of events) {
     if (ev.kind === 'note' && ev.notes) {
@@ -773,6 +818,10 @@ function extractFeatures(
         } else {
           frameShoulder += dist * speed
         }
+        if (targets[0].group === 'Tap') {
+          comfortTotal++
+          if (!isInComfortZone(fi, targets[0].index, targets[0].group)) comfortOut++
+        }
 
         fingers[fi] = { pos: targets[0].pos, group: targets[0].group, index: targets[0].index }
       } else {
@@ -799,6 +848,10 @@ function extractFeatures(
             frameForearm += dist * speed
           } else {
             frameShoulder += dist * speed
+          }
+          if (target.group === 'Tap') {
+            comfortTotal++
+            if (!isInComfortZone(fi, target.index, target.group)) comfortOut++
           }
 
           fingers[fi] = { pos: target.pos, group: target.group, index: target.index }
@@ -834,6 +887,7 @@ function extractFeatures(
   }
 
   const staminaRaw = shoulderPool + forearmPool
+  const outOfComfortShare = comfortTotal > 0 ? comfortOut / comfortTotal : 0
 
   // Stamina meta (using framePatterns with notes/sec)
   // Longest continuous high-density segment (>6 notes/sec)
@@ -978,6 +1032,7 @@ function extractFeatures(
   // ---- Positioning 5b (weighted jump difficulty) ----
   let pos5bSum = 0
   let pos5bCount = 0
+  const jumpScoreList: number[] = []
 
   for (const move of allMoves) {
     if (move.dist < 0.01) continue
@@ -1006,9 +1061,130 @@ function extractFeatures(
     const jumpScore = move.speed * move.dist * dirCoeff * touchCoeff
     pos5bSum += jumpScore
     pos5bCount++
+    jumpScoreList.push(jumpScore)
   }
 
   const positioning5bRaw = pos5bCount > 0 ? pos5bSum / pos5bCount : 0
+
+  // ---- Positioning candidate diagnostics (待定口径，用于选型) ----
+  const moveDists = allMoves.map((m) => m.dist).sort((a, b) => a - b)
+  const posDistMean = moveDists.length > 0 ? moveDists.reduce((s, v) => s + v, 0) / moveDists.length : 0
+  const posDistP90 = moveDists.length > 0 ? moveDists[Math.floor((moveDists.length - 1) * 0.9)] : 0
+  const posLargeShare = moveDists.length > 0 ? moveDists.filter((d) => d >= 0.8).length / moveDists.length : 0
+  const jsSorted = [...jumpScoreList].sort((a, b) => a - b)
+  const posJumpScoreP90 = jsSorted.length > 0 ? jsSorted[Math.floor((jsSorted.length - 1) * 0.9)] : 0
+  const topN = Math.max(1, Math.floor(jsSorted.length * 0.1))
+  const posJumpTopMean = jsSorted.length > 0 ? jsSorted.slice(-topN).reduce((s, v) => s + v, 0) / topN : 0
+
+  // Peak distance rate: 短时间窗内位移量峰值（衡量「短时间内大幅位移/换位」）
+  let posPeakDistRate = 0
+  const moveSeq = allMoves.map((m, i) => ({ t: allMoveTimes[i], d: m.dist }))
+  for (const W of [0.3, 0.5, 0.8]) {
+    let j = 0
+    let sum = 0
+    for (let i = 0; i < moveSeq.length; i++) {
+      if (j < i) { j = i; sum = 0 }
+      while (j < moveSeq.length && moveSeq[j].t < moveSeq[i].t + W) {
+        sum += moveSeq[j].d
+        j++
+      }
+      posPeakDistRate = Math.max(posPeakDistRate, sum / W)
+      sum -= moveSeq[i].d
+    }
+  }
+
+  // ---- Technique extra subfeatures (待验收) ----
+  // 星星/Touch 占比、扫键段、星星复合/防蹭
+  let totalNoteCount = 0
+  let slideNoteCount = 0
+  let touchNoteCount = 0
+  for (const nc of ncs) {
+    for (const n of nc.notes) {
+      totalNoteCount++
+      if (n.type === 'slide') slideNoteCount++
+      if (n.type === 'touch') touchNoteCount++
+    }
+  }
+  const starShare = totalNoteCount > 0 ? slideNoteCount / totalNoteCount : 0
+  const touchShare = totalNoteCount > 0 ? touchNoteCount / totalNoteCount : 0
+
+  // 扫键：连续同向相邻按键（帧级单点 tap/break）≥3 步
+  let sweepSegments = 0
+  {
+    let run = 0
+    let prevDelta = 0
+    let prevIdx = -1
+    let prevTime = -Infinity
+    for (const nc of ncs) {
+      const taps = nc.notes.filter((n) => n.group === 'Tap' && (n.type === 'tap' || n.type === 'break'))
+      if (taps.length !== 1) {
+        if (run >= 3) sweepSegments++
+        run = 0
+        prevDelta = 0
+        prevIdx = -1
+        continue
+      }
+      const idx = taps[0].index
+      if (run === 0) {
+        run = 1
+        prevIdx = idx
+        prevTime = nc.time
+        prevDelta = 0
+        continue
+      }
+      let delta = idx - prevIdx
+      if (delta > 4) delta -= 8
+      if (delta < -4) delta += 8
+      if (Math.abs(delta) === 1 && (run === 1 || Math.sign(delta) === Math.sign(prevDelta)) && nc.time - prevTime <= 0.35) {
+        run++
+      } else {
+        if (run >= 3) sweepSegments++
+        run = 1
+        prevDelta = 0
+      }
+      prevDelta = delta
+      prevIdx = idx
+      prevTime = nc.time
+    }
+    if (run >= 3) sweepSegments++
+  }
+
+  // 星星复合/防蹭：slide 活跃期间，其路径附近（≤1.0，含相邻键）存在其它 note
+  let slideTotalCount = 0
+  let slideCompoundCount = 0
+  for (let ni = 0; ni < ncs.length; ni++) {
+    const nc = ncs[ni]
+    for (const note of nc.notes) {
+      if (note.type !== 'slide' || !note.slidePaths) continue
+      for (const sp of note.slidePaths) {
+        slideTotalCount++
+        const startT = nc.time + sp.delay
+        const endT = startT + (sp.duration || 0)
+        const pts = [getPosition(sp.startGroup, sp.startIndex), ...sp.vertices.map((v) => getPosition(v.group, v.index))]
+        let hit = false
+        let lo = 0
+        let hi = ncs.length
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1
+          if (ncs[mid].time < startT) lo = mid + 1
+          else hi = mid
+        }
+        for (let j = lo; j < ncs.length && ncs[j].time <= endT && !hit; j++) {
+          for (const on of ncs[j].notes) {
+            if (on === note) continue
+            const pos = getPosition(on.group, on.index)
+            for (const p of pts) {
+              if (distance(p, pos) <= 1.0) { hit = true; break }
+            }
+            if (hit) break
+          }
+        }
+        if (hit) slideCompoundCount++
+      }
+    }
+  }
+  const starCompoundShare = slideTotalCount > 0 ? slideCompoundCount / slideTotalCount : 0
+  const sweepRate = totalTime > 0 ? sweepSegments / (totalTime / 60) : 0
 
   // ---- Tech: Path layer ----
   // T1: Slide path rate
@@ -1106,20 +1282,50 @@ function extractFeatures(
 
   const techT6score = delayEventCount > 0 ? delayScoreSum / delayEventCount : 0
 
-  // T7: Excess note density
-  const techT7score = totalFrames > 0 ? totalExcessNotes / totalFrames : 0
+  // ---- Rhythm complexity (节奏复杂度) ----
+  // 来自 timingChanges 的 subdivisions：三连系（非 2^k）时值占比、
+  // 细分切换频率、二分↔三连系族切换频率。取代原先只数次数并封顶的 T8。
+  const tcSorted = [...timingChanges].sort((a, b) => a.time - b.time)
+  function subdivisionFamily(n: number): number {
+    let m = Math.max(1, Math.round(n || 4))
+    while (m % 2 === 0 && m > 1) m /= 2
+    return m
+  }
+  let nonBinaryTime = 0
+  let subSwitches = 0
+  let familySwitches = 0
+  let prevSub: number | null = null
+  let prevFam: number | null = null
+  for (let i = 0; i < tcSorted.length; i++) {
+    const tc = tcSorted[i]
+    const sub = tc.subdivisions || 4
+    const fam = subdivisionFamily(sub)
+    if (fam !== 1) {
+      const t1 = i + 1 < tcSorted.length ? tcSorted[i + 1].time : totalTime
+      nonBinaryTime += Math.max(0, Math.min(t1, totalTime) - tc.time)
+    }
+    if (prevSub !== null && sub !== prevSub) subSwitches++
+    if (prevFam !== null && fam !== prevFam) familySwitches++
+    prevSub = sub
+    prevFam = fam
+  }
+  const minutes = totalTime / 60
+  const nonBinaryTimeShare = totalTime > 0 ? nonBinaryTime / totalTime : 0
+  const subdivisionSwitchRate = minutes > 0 ? subSwitches / minutes : 0
+  const familySwitchRate = minutes > 0 ? familySwitches / minutes : 0
+  const rhythmComplexityRaw =
+    nonBinaryTimeShare * 0.5 +
+    Math.min(subdivisionSwitchRate / 180, 1) * 0.3 +
+    Math.min(familySwitchRate / 90, 1) * 0.2
 
   // ---- Tech: Special layer ----
   // T5: Fold-back segments
   const techT5score = foldBackSegments
 
-  // T8: Timing changes
-  const techT8score = Math.min(timingChanges.length / 10, 1.0)
-
   // ---- Tech: Layer merging ----
   const techPathComponent = techPathRaw * 0.7 + techT2score * 0.3
-  const techCompositeComponent = techT3score * 0.4 + techT6score * 0.4 + techT7score * 0.2
-  const techSpecialComponent = techT5score * 0.5 + techT8score * 0.5
+  const techCompositeComponent = techT3score * 0.5 + techT6score * 0.5
+  const techSpecialComponent = techT5score * 0.5 + rhythmComplexityRaw * 0.5
 
   const techRaw = techPathComponent * 0.4 + techCompositeComponent * 0.4 + techSpecialComponent * 0.2
 
@@ -1127,12 +1333,28 @@ function extractFeatures(
     processingRaw,
     staminaRaw,
     burstRaw,
+    burstPeakDensity,
+    burstPeakEquivBpm,
+    burstWindowDensity,
     positioning5aRaw,
     positioning5bRaw,
+    posDistMean,
+    posDistP90,
+    posLargeShare,
+    posJumpScoreP90,
+    posJumpTopMean,
+    posPeakDistRate,
+    outOfComfortShare,
     techPathRaw: techPathComponent,
     techCompositeRaw: techCompositeComponent,
     techSpecialRaw: techSpecialComponent,
     techRaw,
+    rhythmComplexityRaw,
+    starShare,
+    touchShare,
+    sweepSegments,
+    sweepRate,
+    starCompoundShare,
     meta: {
       longestNoRest,
       restRatio,
@@ -1144,6 +1366,9 @@ function extractFeatures(
       touchTapFrames,
       foldBackSegments,
       timingChangeCount: timingChanges.length,
+      nonBinaryTimeShare,
+      subdivisionSwitchRate,
+      familySwitchRate,
       totalTime,
     },
   }
@@ -1170,16 +1395,40 @@ interface SongEntry {
       processing: number
       stamina: number
       burst: number
+      burstPeakDensity: number
+      burstPeakEquivBpm: number
+      burstWindowDensity: number
       positioning: number
       technique: number
       positioning5aRaw: number
       positioning5bRaw: number
+      posDistMean: number
+      posDistP90: number
+      posLargeShare: number
+      posJumpScoreP90: number
+      posJumpTopMean: number
+      posPeakDistRate: number
+      outOfComfortShare: number
+      rhythmComplexity: number
+      starShare: number
+      touchShare: number
+      sweepSegments: number
+      sweepRate: number
+      starCompoundShare: number
+      techPath: number
+      techComposite: number
+      techSpecial: number
     }
     normalized: NormalizedDimensions
     meta: {
       longestNoRest: number
       restRatio: number
       peakCount: number
+      timingChangeCount: number
+      slideTypeCount: number
+      nonBinaryTimeShare: number
+      subdivisionSwitchRate: number
+      familySwitchRate: number
     }
   }>
 }
@@ -1207,6 +1456,18 @@ function twoSegmentNorm(raw: number, lo: number, hi: number): number {
   if (raw <= lo) return (raw / lo) * 16
   const gap = Math.max(hi - lo, lo * 0.01)
   return Math.min(16 + (raw - lo) / gap * 2, 18)
+}
+
+function percentileRank(sorted: number[], v: number): number {
+  if (sorted.length === 0) return 0
+  let lo = 0
+  let hi = sorted.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (sorted[mid] <= v) lo = mid + 1
+    else hi = mid
+  }
+  return sorted.length > 1 ? Math.min((lo - 1) / (sorted.length - 1), 1) : 0
 }
 
 function buildOutput(
@@ -1237,30 +1498,113 @@ function buildOutput(
     stats[key] = { min, max, p95: p95v, count: vals.length }
   }
 
+  // ---- Technique: 8 子项百分位 → 取最强两项为主（0.6/0.3/0.1）----
+  // 子项：星星路径、复合、折返扫键、节奏复杂度、星星占比、Touch 占比、扫键频率、星星复合/防蹭
+  interface TechSub {
+    path: number; comp: number; t5: number; rhythm: number
+    starShare: number; touchShare: number; sweepRate: number; starComp: number
+  }
+  const techPool: TechSub[] = []
+  for (const entry of allEntries.values()) {
+    for (const [diffKey, d] of Object.entries(entry.difficulties)) {
+      if (diffKey === 'lv_2') continue
+      techPool.push({
+        path: d.raw.techPath,
+        comp: d.raw.techComposite,
+        t5: 2 * d.raw.techSpecial - d.raw.rhythmComplexity,
+        rhythm: d.raw.rhythmComplexity,
+        starShare: d.raw.starShare,
+        touchShare: d.raw.touchShare,
+        sweepRate: d.raw.sweepRate,
+        starComp: d.raw.starCompoundShare,
+      })
+    }
+  }
+  const sortNum = (arr: number[]) => [...arr].sort((a, b) => a - b)
+  const techSubKeys: (keyof TechSub)[] = ['path', 'comp', 't5', 'rhythm', 'starShare', 'touchShare', 'sweepRate', 'starComp']
+  const sortedTechSubs: Record<string, number[]> = {}
+  for (const k of techSubKeys) sortedTechSubs[k] = sortNum(techPool.map((x) => x[k]))
+  const combinedTechScore = (t: TechSub): number => {
+    const ps = techSubKeys.map((k) => percentileRank(sortedTechSubs[k], t[k])).sort((a, b) => b - a)
+    return ps[0] * 0.6 + ps[1] * 0.3 + ps[2] * 0.1
+  }
+  const sortedCombinedTech = sortNum(techPool.map((x) => combinedTechScore(x)))
+  const techLo = sortedCombinedTech[Math.floor((sortedCombinedTech.length - 1) * 0.95)] || 1
+  const techHi = sortedCombinedTech[Math.floor((sortedCombinedTech.length - 1) * 0.995)] || techLo
+
+  // ---- Positioning: 移动距离 90 分位（同档验收：575 98 / 红am 90 / 灵魂转生 81）----
+  const posDistPool = sortNum(
+    [...allEntries.values()].flatMap((entry) =>
+      Object.entries(entry.difficulties)
+        .filter(([k]) => k !== 'lv_2')
+        .map(([, d]) => d.raw.posDistP90),
+    ),
+  )
+  const posDistLo = posDistPool[Math.floor((posDistPool.length - 1) * 0.95)] || 1
+  const posDistHi = posDistPool[Math.floor((posDistPool.length - 1) * 0.995)] || posDistLo
+
+  // ---- Burst: 峰值密度（短时间高密度连打/交互；同档验收优于旧 burstRaw）----
+  const burstPool = sortNum(
+    [...allEntries.values()].flatMap((entry) =>
+      Object.entries(entry.difficulties)
+        .filter(([k]) => k !== 'lv_2')
+        .map(([, d]) => d.raw.burstPeakDensity),
+    ),
+  )
+  const burstLo = burstPool[Math.floor((burstPool.length - 1) * 0.95)] || 1
+  const burstHi = burstPool[Math.floor((burstPool.length - 1) * 0.995)] || burstLo
+
   // Normalize each entry
   const songs: Record<string, object> = {}
   for (const [songKey, entry] of allEntries) {
     const diffs: Record<string, object> = {}
     for (const [diffKey, d] of Object.entries(entry.difficulties)) {
-      // Positioning: 5a and 5b normalized separately then averaged
-      const pos5a = twoSegmentNorm(d.raw.positioning5aRaw, p95s.positioning5a, p995s.positioning5a)
-      const pos5b = twoSegmentNorm(d.raw.positioning5bRaw, p95s.positioning5b, p995s.positioning5b)
-      const positioning = (pos5a + pos5b) / 2
+      // Positioning: 移动距离 90 分位
+      const positioning = twoSegmentNorm(d.raw.posDistP90, posDistLo, posDistHi)
 
       const processing = twoSegmentNorm(d.raw.processing, p95s.processing, p995s.processing)
       const stamina = twoSegmentNorm(d.raw.stamina, p95s.stamina, p995s.stamina)
-      const burst = twoSegmentNorm(d.raw.burst, p95s.burst, p995s.burst)
-      const technique = twoSegmentNorm(d.raw.technique, p95s.technique, p995s.technique)
+      const burst = twoSegmentNorm(d.raw.burstPeakDensity, burstLo, burstHi)
+      const techniqueCombined = combinedTechScore({
+        path: d.raw.techPath,
+        comp: d.raw.techComposite,
+        t5: 2 * d.raw.techSpecial - d.raw.rhythmComplexity,
+        rhythm: d.raw.rhythmComplexity,
+        starShare: d.raw.starShare,
+        touchShare: d.raw.touchShare,
+        sweepRate: d.raw.sweepRate,
+        starComp: d.raw.starCompoundShare,
+      })
+      const technique = twoSegmentNorm(techniqueCombined, techLo, techHi)
 
       diffs[diffKey] = {
         raw: {
           processing: d.raw.processing,
           stamina: d.raw.stamina,
           burst: d.raw.burst,
+          burstPeakDensity: d.raw.burstPeakDensity,
+          burstPeakEquivBpm: d.raw.burstPeakEquivBpm,
+          burstWindowDensity: d.raw.burstWindowDensity,
           positioning5a: d.raw.positioning5aRaw,
           positioning5b: d.raw.positioning5bRaw,
           positioning: (d.raw.positioning5aRaw + d.raw.positioning5bRaw) / 2,
+          posDistMean: d.raw.posDistMean,
+          posDistP90: d.raw.posDistP90,
+          posLargeShare: d.raw.posLargeShare,
+          posJumpScoreP90: d.raw.posJumpScoreP90,
+          posJumpTopMean: d.raw.posJumpTopMean,
+          posPeakDistRate: d.raw.posPeakDistRate,
+          outOfComfortShare: d.raw.outOfComfortShare,
           technique: d.raw.technique,
+          rhythmComplexity: d.raw.rhythmComplexity,
+          starShare: d.raw.starShare,
+          touchShare: d.raw.touchShare,
+          sweepSegments: d.raw.sweepSegments,
+          sweepRate: d.raw.sweepRate,
+          starCompoundShare: d.raw.starCompoundShare,
+          techPath: d.raw.techPath,
+          techComposite: d.raw.techComposite,
+          techSpecial: d.raw.techSpecial,
         },
         normalized: { processing, stamina, burst, positioning, technique },
         meta: { ...d.meta },
@@ -1273,6 +1617,59 @@ function buildOutput(
       type: entry.type,
       musicId: entry.musicId,
       difficulties: diffs,
+    }
+  }
+
+  // ---- 10 档：分位切分 + 并列次键（非 Basic 池）----
+  const dimNames: (keyof NormalizedDimensions)[] = ['processing', 'stamina', 'burst', 'positioning', 'technique']
+  const flat: Array<{ d: any }> = []
+  for (const entry of Object.values(songs)) {
+    const e = entry as any
+    for (const [diffKey, d] of Object.entries(e.difficulties)) {
+      if (diffKey === 'lv_2') continue
+      flat.push({ d })
+    }
+  }
+  const levelSecondary: Record<string, (d: any) => number> = {
+    processing: (d) => d.raw.processing,
+    stamina: (d) => d.raw.stamina,
+    burst: (d) => d.raw.burstWindowDensity,
+    positioning: (d) => d.raw.positioning5a,
+    technique: (d) => d.raw.starCompoundShare * 1000 + d.raw.rhythmComplexity,
+  }
+  for (const dim of dimNames) {
+    const order = flat.map((_, i) => i).sort((a, b) => {
+      const va = flat[a].d.normalized[dim]
+      const vb = flat[b].d.normalized[dim]
+      if (va !== vb) return va - vb
+      return levelSecondary[dim](flat[a].d) - levelSecondary[dim](flat[b].d)
+    })
+    order.forEach((fi, rank) => {
+      const level = Math.min(10, Math.floor((rank / flat.length) * 10) + 1)
+      flat[fi].d.levels ||= {}
+      flat[fi].d.levels[dim] = level
+    })
+  }
+
+  // ---- 配置特征标签（P80 阈值：每个标签约全池前 20%）----
+  const tagDefs: Array<{ name: string; get: (d: any) => number }> = [
+    { name: '星星复合', get: (d) => d.raw.starCompoundShare },
+    { name: '扫键', get: (d) => d.raw.sweepRate },
+    { name: 'Touch多', get: (d) => d.raw.touchShare },
+    { name: '星星多', get: (d) => d.raw.starShare },
+    { name: '节奏复杂', get: (d) => d.raw.rhythmComplexity },
+  ]
+  const tagThresholds = new Map<string, number>()
+  for (const def of tagDefs) {
+    const vals = flat.map((x) => def.get(x.d)).sort((a, b) => a - b)
+    tagThresholds.set(def.name, vals[Math.floor((vals.length - 1) * 0.8)] ?? 0)
+  }
+  for (const entry of Object.values(songs)) {
+    const e = entry as any
+    for (const d of Object.values(e.difficulties) as any[]) {
+      d.tags = tagDefs
+        .filter((def) => def.get(d) >= (tagThresholds.get(def.name) ?? Infinity))
+        .map((def) => def.name)
     }
   }
 
@@ -1371,10 +1768,29 @@ async function main() {
             processing: features.processingRaw,
             stamina: features.staminaRaw,
             burst: features.burstRaw,
+            burstPeakDensity: features.burstPeakDensity,
+            burstPeakEquivBpm: features.burstPeakEquivBpm,
+            burstWindowDensity: features.burstWindowDensity,
             positioning: (features.positioning5aRaw + features.positioning5bRaw) / 2,
             technique: features.techRaw,
             positioning5aRaw: features.positioning5aRaw,
             positioning5bRaw: features.positioning5bRaw,
+            posDistMean: features.posDistMean,
+            posDistP90: features.posDistP90,
+            posLargeShare: features.posLargeShare,
+            posJumpScoreP90: features.posJumpScoreP90,
+            posJumpTopMean: features.posJumpTopMean,
+            posPeakDistRate: features.posPeakDistRate,
+            outOfComfortShare: features.outOfComfortShare,
+            rhythmComplexity: features.rhythmComplexityRaw,
+            starShare: features.starShare,
+            touchShare: features.touchShare,
+            sweepSegments: features.sweepSegments,
+            sweepRate: features.sweepRate,
+            starCompoundShare: features.starCompoundShare,
+            techPath: features.techPathRaw,
+            techComposite: features.techCompositeRaw,
+            techSpecial: features.techSpecialRaw,
           },
           normalized: { processing: 0, stamina: 0, burst: 0, positioning: 0, technique: 0 },
           meta: {
@@ -1383,6 +1799,9 @@ async function main() {
             peakCount: features.meta.peakCount,
             timingChangeCount: features.meta.timingChangeCount,
             slideTypeCount: features.meta.slideTypes.size,
+            nonBinaryTimeShare: features.meta.nonBinaryTimeShare,
+            subdivisionSwitchRate: features.meta.subdivisionSwitchRate,
+            familySwitchRate: features.meta.familySwitchRate,
           },
         }
       } catch (err: any) {

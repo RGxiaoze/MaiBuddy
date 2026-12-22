@@ -44,6 +44,18 @@ describe('buildTierRows — 各档的取数口径', () => {
     // 14.9 + (-1.031) * (0.80 - 0.70) = 14.7969
     expect(row('fc').fit).toBe(14.8)
   })
+
+  it('按实装年应用年度偏差校正（SS/SS+/FC/AP/AP+）', () => {
+    const withYear = (year: number) => buildTierRows({ ...base, installYear: year })
+    const ss2026 = withYear(2026).find((r) => r.tier === 'ss')!
+    // 14.8392 + 0.14 → 14.98
+    expect(ss2026.fit).toBe(14.98)
+    const ap2026 = withYear(2026).find((r) => r.tier === 'ap')!
+    expect(ap2026.fit).not.toBeNull()
+    // 未列出的年份不校正
+    const ss2020 = withYear(2020).find((r) => r.tier === 'ss')!
+    expect(ss2020.fit).toBe(row('ss').fit)
+  })
 })
 
 describe('buildTierRows — 可信度由该档 R² 决定', () => {

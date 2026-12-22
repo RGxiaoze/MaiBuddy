@@ -10,6 +10,7 @@ import { searchAliases, getAliasIndex } from '@/data/aliases'
 import { designerMatchesToken } from '@/data/designer-aliases'
 import { VERSION_ORDER, formatVersionLabel } from '@/data/versions'
 import { getInstallYear } from '@/services/installYearService'
+import { getChartTags } from '@/services/featureService'
 
 /**
  * 曲目的版本展示标签，供筛选与列表统一使用。
@@ -98,6 +99,8 @@ interface AdvancedFilters {
   fitLevelValueMax?: number
   /** 是否把宴会场曲目（ID ≥ 100000）纳入列表，默认 false */
   includeUtage?: boolean
+  /** 配置特征标签多选（星星复合 / 扫键 / Touch多 / 星星多 / 节奏复杂） */
+  featureTags?: string[]
 }
 
 interface SongState {
@@ -358,6 +361,16 @@ export const useSongStore = create<SongState & SongActions>((set, get) => ({
       // 谱师条件与难度/定数条件落进同一个谓词数组，天然要求「同一谱面全部满足」
       for (const token of designerOnlyTokens) {
         chartPredicates.push((d) => designerMatchesToken(d.noteDesigner, token))
+      }
+
+      // 配置特征标签：同一谱面命中任一所选标签即满足（标签本身约前 20%）
+      if (advancedFilters.featureTags?.length) {
+        const want = advancedFilters.featureTags
+        const isDx = !!(song.difficulties as any).dx
+        chartPredicates.push((d) => {
+          const tags = getChartTags(song.title, d.levelIndex, song.id, isDx)
+          return !!tags && want.some((t) => tags.includes(t))
+        })
       }
 
       if (chartPredicates.length > 0) {

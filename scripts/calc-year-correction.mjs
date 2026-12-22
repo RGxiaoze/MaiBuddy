@@ -53,6 +53,7 @@ const JP_VERSION_ORDER = {
   'maimai でらっくす BUDDiES PLUS': 890,
   'maimai でらっくす PRiSM': 900,
   'maimai でらっくす PRiSM PLUS': 910,
+  'maimai でらっくす CiRCLE': 920,
 }
 
 // 与 src/data/versions.ts 的 JP_TO_CN_YEAR 对照后的修正版。
@@ -66,6 +67,7 @@ const JP_TO_CN_YEAR = {
   860: 2023, 870: 2023,
   880: 2024, 890: 2024,
   900: 2025, 910: 2026,
+  920: 2027,
 }
 
 async function fetchJson(url, cacheName) {

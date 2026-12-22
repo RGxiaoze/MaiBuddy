@@ -42,6 +42,7 @@ const JP_VERSION_ORDER: Record<string, number> = {
   'maimai でらっくす FESTiVAL': 860,
   'maimai でらっくす BUDDiES':  880,
   'maimai でらっくす PRiSM':    900,
+  'maimai でらっくす CiRCLE':    920,
   // DX 时代的「+」版本：每个大版本间隔 20，PLUS 取 +10
   'maimai でらっくす PLUS':         810,
   'maimai でらっくす Splash PLUS':   830,
@@ -61,6 +62,8 @@ const CN_VERSION_ORDER: Record<string, number> = {
   '舞萌2024':      8050,
   '舞萌2025':      8060,
   '舞萌2026':      8070,
+  '舞萌2027':      8080,
+  '舞萌DX 2027':   8080,
 }
 
 /** 统一映射（日文 + 国服合并），用于 adapter 的 parseVersion */
@@ -92,6 +95,7 @@ const CN_YEAR_LABEL: Record<number, string> = {
   2024: '舞萌DX 2024',
   2025: '舞萌DX 2025',
   2026: '舞萌DX 2026',
+  2027: '舞萌DX 2027',
 }
 
 /**
@@ -110,6 +114,7 @@ const JP_TO_CN_YEAR: Record<number, number> = {
   860: 2023, 870: 2023,                          // FESTiVAL
   880: 2024, 890: 2024,                          // BUDDiES
   900: 2025, 910: 2026,                          // PRiSM / PRiSM PLUS
+  920: 2027,                                     // CiRCLE
 }
 
 /**
